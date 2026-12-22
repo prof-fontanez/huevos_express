@@ -2,13 +2,15 @@
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import db from '../db.js';
+import { authenticateToken } from '../middleware/authMiddleware.js';
+import requireAdmin from '../middleware/requireAdmin.js';
 
 const router = express.Router();
 
 // Reads: generous limit, since the product page and admin screens fetch often
 const readLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 200,
+    limit: 200,
     standardHeaders: true,
     legacyHeaders: false,
 });
@@ -16,7 +18,7 @@ const readLimiter = rateLimit({
 // Writes (create/update/delete): much stricter
 const writeLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 30,
+    limit: 30,
     standardHeaders: true,
     legacyHeaders: false,
 });
@@ -32,7 +34,18 @@ router.get('/', readLimiter, async (req, res) => {
     }
 });
 
-// ✅ GET /api/products-with-price — Fetch products with prices
+// GET /api/products/test-connection — Admin-only DB health check
+router.get('/test-connection', readLimiter, authenticateToken, requireAdmin, async (req, res) => {
+    try {
+        const [rows] = await db.execute('SELECT 1 + 1 AS result');
+        res.json({ success: true, result: rows[0].result });
+    } catch (error) {
+        console.error('Database connection test failed:', error);
+        res.status(500).json({ success: false, message: 'DB connection error' });
+    }
+});
+
+// ✅ GET /api/products/products-with-price — Fetch products with prices
 router.get('/products-with-price', readLimiter, async (req, res) => {
     try {
         const [rows] = await db.execute('SELECT * FROM products WHERE price != \'\'');
@@ -43,18 +56,8 @@ router.get('/products-with-price', readLimiter, async (req, res) => {
     }
 });
 
-router.get('/test-connection', readLimiter, async (req, res) => {
-    try {
-        const [rows] = await db.execute('SELECT 1 + 1 AS result');
-        res.json({ success: true, result: rows[0].result });
-    } catch (error) {
-        console.error('Database connection test failed:', error);
-        res.status(500).json({ success: false, message: 'DB connection error', error: error.message });
-    }
-});
-
 // PUT /api/products/:id — Update a product (including tooltip fields)
-router.put('/:id', writeLimiter, async (req, res) => {
+router.put('/:id', writeLimiter, authenticateToken, requireAdmin, async (req, res) => {
     const { id } = req.params;
     let {
         title,
@@ -88,7 +91,7 @@ router.put('/:id', writeLimiter, async (req, res) => {
 });
 
 // POST /api/products — Create a new product (including tooltip fields)
-router.post('/', writeLimiter, async (req, res) => {
+router.post('/', writeLimiter, authenticateToken, requireAdmin, async (req, res) => {
     const { title, description, price, image_url, has_tooltip, tooltip_msg } = req.body;
 
     if (!title || !description || !price) {
@@ -108,7 +111,7 @@ router.post('/', writeLimiter, async (req, res) => {
 });
 
 // DELETE /api/products/:id — Remove a product
-router.delete('/:id', writeLimiter, async (req, res) => {
+router.delete('/:id', writeLimiter, authenticateToken, requireAdmin, async (req, res) => {
     const { id } = req.params;
 
     try {

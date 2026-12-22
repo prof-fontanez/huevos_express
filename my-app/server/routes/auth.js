@@ -1,4 +1,5 @@
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import db from '../db.js';
@@ -6,8 +7,23 @@ import db from '../db.js';
 const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET;
 
-router.post('/login', async (req, res) => {
+// Login: strict limit per IP to slow down password guessing.
+// Successful logins don't count against the limit.
+const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skipSuccessfulRequests: true,
+    message: { success: false, message: 'Too many login attempts. Please try again later.' },
+});
+
+router.post('/login', loginLimiter, async (req, res) => {
     const { username, password } = req.body;
+
+    if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
+        return res.status(400).json({ success: false, message: 'Username and password are required' });
+    }
 
     try {
         const [rows] = await db.execute(

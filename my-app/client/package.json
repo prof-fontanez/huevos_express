@@ -53,9 +53,9 @@
   "devDependencies": {
     "@playwright/test": "^1.63.0",
     "@types/node": "^26.6.12",
-    "@vitejs/plugin-react": "^6.0.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "typescript": "^7.1.2",
-    "vite": "^8.0.8",
+    "vite": "^8.4.5",
     "vite-plugin-sitemap": "^0.8.2"
   }
 }

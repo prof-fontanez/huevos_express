@@ -1,11 +1,28 @@
 // server/routes/products.js
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import db from '../db.js';
 
 const router = express.Router();
 
+// Reads: generous limit, since the product page and admin screens fetch often
+const readLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 200,
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
+// Writes (create/update/delete): much stricter
+const writeLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
 // ✅ GET /api/products — Fetch all products (including tooltip fields)
-router.get('/', async (req, res) => {
+router.get('/', readLimiter, async (req, res) => {
     try {
         const [rows] = await db.execute('SELECT * FROM products');
         res.json(rows);
@@ -16,7 +33,7 @@ router.get('/', async (req, res) => {
 });
 
 // ✅ GET /api/products-with-price — Fetch products with prices
-router.get('/products-with-price', async (req, res) => {
+router.get('/products-with-price', readLimiter, async (req, res) => {
     try {
         const [rows] = await db.execute('SELECT * FROM products WHERE price != \'\'');
         res.json(rows);
@@ -26,7 +43,7 @@ router.get('/products-with-price', async (req, res) => {
     }
 });
 
-router.get('/test-connection', async (req, res) => {
+router.get('/test-connection', readLimiter, async (req, res) => {
     try {
         const [rows] = await db.execute('SELECT 1 + 1 AS result');
         res.json({ success: true, result: rows[0].result });
@@ -37,7 +54,7 @@ router.get('/test-connection', async (req, res) => {
 });
 
 // PUT /api/products/:id — Update a product (including tooltip fields)
-router.put('/:id', async (req, res) => {
+router.put('/:id', writeLimiter, async (req, res) => {
     const { id } = req.params;
     let {
         title,
@@ -71,7 +88,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // POST /api/products — Create a new product (including tooltip fields)
-router.post('/', async (req, res) => {
+router.post('/', writeLimiter, async (req, res) => {
     const { title, description, price, image_url, has_tooltip, tooltip_msg } = req.body;
 
     if (!title || !description || !price) {
@@ -91,7 +108,7 @@ router.post('/', async (req, res) => {
 });
 
 // DELETE /api/products/:id — Remove a product
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', writeLimiter, async (req, res) => {
     const { id } = req.params;
 
     try {

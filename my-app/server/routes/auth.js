@@ -20,7 +20,6 @@ const loginLimiter = rateLimit({
 
 router.post('/login', loginLimiter, async (req, res) => {
     const { username, password } = req.body;
-    console.log('login attempt ip:', req.ip, 'xff:', req.headers['x-forwarded-for']);
 
     if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
         return res.status(400).json({ success: false, message: 'Username and password are required' });

@@ -129,6 +129,11 @@ async function selectQuantity(page: Page, label: string, value: string) {
   }
 }
 
+// Without prices the form only offers pay on delivery, so these tests can never
+// start a real ATH Móvil payment. ATH Móvil is covered in ath-movil.spec.ts.
+test.beforeEach(({ page }) =>
+  page.route('**/api/payments/prices', (route) => route.abort()));
+
 // ---------------------------------------------------------------------------
 // Quantity (TC-01 to TC-10)
 // ---------------------------------------------------------------------------

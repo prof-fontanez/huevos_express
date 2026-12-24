@@ -84,9 +84,16 @@ test('high priority adds one charge per order', async ({ page }) => {
   await expect(page.getByText('Total: $74.00')).toBeVisible();
 });
 
-test('pay on delivery is the default and includes the total', async ({ page }) => {
+test('ATH Móvil is the default', async ({ page }) => {
+  await mockApi(page);
+  await fillOrder(page);
+  await expect(page.getByLabel('ATH Móvil', { exact: true })).toBeChecked();
+});
+
+test('pay on delivery emails the order with the total', async ({ page }) => {
   const api = await mockApi(page);
   await fillOrder(page);
+  await page.getByLabel('Pagar al recibir').check();
   await ordenar(page).click();
   await expect(page.getByText(CONFIRMATION)).toBeVisible();
   expect(api.created).toHaveLength(0);

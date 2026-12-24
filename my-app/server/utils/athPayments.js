@@ -71,7 +71,7 @@ async function authorize(payment) {
         const result = await athMovil.authorizePayment(payment.auth_token);
         if (result?.ecommerceStatus === 'COMPLETED') await complete(payment, result.referenceNumber);
     } catch (error) {
-        console.error(`ATH Móvil authorization error (${payment.id}):`, error.message);
+        console.error('ATH Móvil authorization error (%s):', payment.id, error.message);
         // If the outcome is uncertain, leave it as AUTHORIZING: the next checks
         // look it up. Never authorize again, to rule out a double charge.
         if (!error.rejected) return;
@@ -113,7 +113,7 @@ async function advance(id) {
         if (Number(remote.total) === Number(payment.total)) {
             await authorize(payment);
         } else {
-            console.error(`ATH Móvil total mismatch (${id}): ${remote.total} vs ${payment.total}`);
+            console.error('ATH Móvil total mismatch (%s): %s vs %s', id, remote.total, payment.total);
             await cancel(id);
         }
     }
@@ -134,7 +134,7 @@ export async function track(id) {
                 const payment = await getPayment(id);
                 if (!payment || !PENDING.includes(payment.status)) return;
             } catch (error) {
-                console.error(`ATH Móvil payment check failed (${id}):`, error.message);
+                console.error('ATH Móvil payment check failed (%s):', id, error.message);
             }
             await sleep(POLL_MS);
         }
@@ -182,6 +182,6 @@ export async function cancel(id) {
     try {
         await athMovil.cancelPayment(ecommerceId);
     } catch (error) {
-        console.error(`ATH Móvil cancel error (${id}):`, error.message);
+        console.error('ATH Móvil cancel error (%s):', id, error.message);
     }
 }

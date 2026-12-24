@@ -6,3 +6,6 @@ build/
 !.env.example
 *.log
 .DS_Store
+# Database dumps contain user accounts
+*backup*.sql
+*dump*.sql

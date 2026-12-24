@@ -1,0 +1,187 @@
+// server/utils/athPayments.js
+// Takes each ATH Móvil payment from creation to its final status.
+//
+//   OPEN         waiting for the customer to confirm in the ATH Móvil app
+//   AUTHORIZING  the customer confirmed and we are collecting the money
+//   COMPLETED    paid
+//   CANCELLED    cancelled or expired, nothing was charged
+//   FAILED       ATH Móvil refused the charge
+//   REVIEW       we could not find out whether it was charged: check ATH Business
+//
+// The server, not the browser, follows the payment. Customers leave the page to
+// confirm in the app, and phones pause pages that are in the background.
+import crypto from 'crypto';
+import db from '../db.js';
+import * as athMovil from './athMovil.js';
+import { orderSms } from './orderSms.js';
+
+const POLL_MS = Number(process.env.ATHM_POLL_MS) || 3000;
+const GIVE_UP_MINUTES = 15; // ATH Móvil expires payments after 10
+const PENDING = ['OPEN', 'AUTHORIZING'];
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// e.g. { Platos: 18, Caja: 200, alta: 20 }
+export async function getPrices() {
+    const [rows] = await db.execute('SELECT item, price FROM order_prices WHERE price > 0');
+    return Object.fromEntries(rows.map(({ item, price }) => [item, Number(price)]));
+}
+
+export async function getPayment(id) {
+    const [rows] = await db.execute(
+        `SELECT *, created_at < NOW() - INTERVAL ${GIVE_UP_MINUTES} MINUTE AS is_stale
+         FROM ath_payments WHERE id = ?`,
+        [id]
+    );
+    return rows[0];
+}
+
+// Changes the status only if it is still one of `from`. Returns whether this
+// call made the change, so each step runs once even with several callers.
+async function transition(id, from, to, referenceNumber = null) {
+    const isFinal = !PENDING.includes(to);
+    const [result] = await db.execute(
+        `UPDATE ath_payments
+         SET status = ?, reference_number = COALESCE(?, reference_number),
+             auth_token = ${isFinal ? 'NULL' : 'auth_token'}
+         WHERE id = ? AND status IN (${from.map(() => '?').join(', ')})`,
+        [to, referenceNumber, id, ...from]
+    );
+    return result.affectedRows === 1;
+}
+
+function describeOrder(payment) {
+    const order = typeof payment.order_data === 'string'
+        ? JSON.parse(payment.order_data)
+        : payment.order_data;
+    return `${order.name}, ${order.qty} ${order.type}, $${payment.total}. `
+        + `Tel. ${order.phone}. ${order.address}, ${order.city} ${order.zip}. Prioridad ${order.priority}.`;
+}
+
+async function complete(payment, referenceNumber) {
+    if (await transition(payment.id, PENDING, 'COMPLETED', referenceNumber)) {
+        await orderSms.send(`Nueva orden PAGADA con ATH Móvil: ${describeOrder(payment)} Ref. ${referenceNumber}`);
+    }
+}
+
+async function authorize(payment) {
+    if (!(await transition(payment.id, ['OPEN'], 'AUTHORIZING'))) return;
+
+    try {
+        const result = await athMovil.authorizePayment(payment.auth_token);
+        if (result?.ecommerceStatus === 'COMPLETED') await complete(payment, result.referenceNumber);
+    } catch (error) {
+        console.error(`ATH Móvil authorization error (${payment.id}):`, error.message);
+        // If the outcome is uncertain, leave it as AUTHORIZING: the next checks
+        // look it up. Never authorize again, to rule out a double charge.
+        if (!error.rejected) return;
+
+        const { ecommerceStatus, referenceNumber } = await athMovil.findPayment(payment.ecommerce_id);
+        if (ecommerceStatus === 'COMPLETED') await complete(payment, referenceNumber);
+        else await transition(payment.id, ['AUTHORIZING'], 'FAILED');
+    }
+}
+
+async function giveUp(payment) {
+    if (payment.status === 'OPEN') {
+        await cancel(payment.id);
+    } else if (await transition(payment.id, ['AUTHORIZING'], 'REVIEW')) {
+        await orderSms.send(`Verifica en ATH Business si se cobró esta orden: ${describeOrder(payment)}`);
+    }
+}
+
+// Moves a payment one step forward, if there is anything to do.
+async function advance(id) {
+    const payment = await getPayment(id);
+    if (!payment || !PENDING.includes(payment.status)) return;
+
+    let remote;
+    try {
+        remote = await athMovil.findPayment(payment.ecommerce_id);
+    } catch (error) {
+        if (payment.is_stale) await giveUp(payment);
+        throw error;
+    }
+
+    if (remote.ecommerceStatus === 'COMPLETED') {
+        await complete(payment, remote.referenceNumber);
+    } else if (remote.ecommerceStatus === 'CANCEL') {
+        await transition(id, PENDING, 'CANCELLED');
+    } else if (payment.is_stale) {
+        await giveUp(payment);
+    } else if (remote.ecommerceStatus === 'CONFIRM' && payment.status === 'OPEN') {
+        if (Number(remote.total) === Number(payment.total)) {
+            await authorize(payment);
+        } else {
+            console.error(`ATH Móvil total mismatch (${id}): ${remote.total} vs ${payment.total}`);
+            await cancel(id);
+        }
+    }
+}
+
+const tracked = new Set();
+
+// Follows a payment until it reaches a final status. Safe to call repeatedly.
+export async function track(id) {
+    if (tracked.has(id)) return;
+    tracked.add(id);
+
+    const stopAt = Date.now() + (GIVE_UP_MINUTES + 5) * 60 * 1000;
+    try {
+        while (Date.now() < stopAt) {
+            try {
+                await advance(id);
+                const payment = await getPayment(id);
+                if (!payment || !PENDING.includes(payment.status)) return;
+            } catch (error) {
+                console.error(`ATH Móvil payment check failed (${id}):`, error.message);
+            }
+            await sleep(POLL_MS);
+        }
+    } finally {
+        tracked.delete(id);
+    }
+}
+
+// Picks up payments that were in progress when the server stopped.
+export async function resumePendingPayments() {
+    if (!athMovil.isConfigured()) return;
+    try {
+        const [rows] = await db.execute(
+            "SELECT id FROM ath_payments WHERE status IN ('OPEN', 'AUTHORIZING')"
+        );
+        rows.forEach(({ id }) => track(id));
+    } catch (error) {
+        console.error('Could not resume ATH Móvil payments:', error.message);
+    }
+}
+
+export async function create({ order, athPhone, total, items }) {
+    const { ecommerceId, auth_token: authToken } = await athMovil.createPayment({
+        total,
+        phoneNumber: athPhone,
+        metadata: `${order.qty} ${order.type}`,
+        items,
+    });
+
+    const id = crypto.randomUUID();
+    await db.execute(
+        `INSERT INTO ath_payments (id, ecommerce_id, auth_token, total, order_data)
+         VALUES (?, ?, ?, ?, ?)`,
+        [id, ecommerceId, authToken, total, JSON.stringify(order)]
+    );
+    track(id);
+    return id;
+}
+
+// Only works before we start collecting. Marking it first guarantees that a
+// confirmation arriving at the same moment is not charged.
+export async function cancel(id) {
+    if (!(await transition(id, ['OPEN'], 'CANCELLED'))) return;
+    const { ecommerce_id: ecommerceId } = await getPayment(id);
+    try {
+        await athMovil.cancelPayment(ecommerceId);
+    } catch (error) {
+        console.error(`ATH Móvil cancel error (${id}):`, error.message);
+    }
+}

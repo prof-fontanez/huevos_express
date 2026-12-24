@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 // import { useNavigate } from 'react-router-dom';
 import {
+    Alert,
     Modal,
     Box,
     Dialog,
@@ -22,9 +23,33 @@ import {
     InputLabel,
 } from '@mui/material';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import AthMovilPaymentDialog from './AthMovilPaymentDialog';
 import OrderSubmittedDialog from './OrderSubmittedDialog';
 import { API_BASE_URL } from '../config';
 import emailjs from '@emailjs/browser';
+
+// Remembers a payment in progress, in case the phone reloads the page while the
+// customer is in the ATH Móvil app.
+const PAYMENT_KEY = 'athMovilPayment';
+
+const loadPayment = () => {
+    try {
+        return JSON.parse(sessionStorage.getItem(PAYMENT_KEY));
+    } catch {
+        return null;
+    }
+};
+
+const storePayment = (payment) => {
+    try {
+        if (payment) sessionStorage.setItem(PAYMENT_KEY, JSON.stringify(payment));
+        else sessionStorage.removeItem(PAYMENT_KEY);
+    } catch {
+        // Storage is blocked: only the reload case is lost
+    }
+};
+
+const isValidPhone = (phone) => /^1?\d{10}$/.test(phone.replace(/\D/g, ''));
 
 const OrderForm = () => {
     // const navigate = useNavigate();
@@ -47,7 +72,31 @@ const OrderForm = () => {
         message: '',
     };
 
-    const [formData, setFormData] = useState(defaultFormData);
+    const [payment, setPayment] = useState(loadPayment); // { id, total, order }
+    const [formData, setFormData] = useState(payment?.order ?? defaultFormData);
+    const [pricing, setPricing] = useState({ prices: {}, athMovil: false });
+    const [paymentMethod, setPaymentMethod] = useState('entrega');
+    const [athPhone, setAthPhone] = useState('');
+    const [submitting, setSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState('');
+
+    const loadPricing = () => {
+        fetch(`${API_BASE_URL}/api/payments/prices`)
+            .then((res) => (res.ok ? res.json() : Promise.reject(new Error(res.status))))
+            .then(setPricing)
+            // Without prices, the form still takes orders to be paid on delivery
+            .catch((err) => console.error('Order prices not available:', err));
+    };
+
+    useEffect(loadPricing, []);
+
+    const { prices } = pricing;
+    const isHighPriority = formData.priority === 'alta';
+    const total = prices[formData.type] && (!isHighPriority || prices.alta)
+        ? Math.round((prices[formData.type] * formData.qty + (isHighPriority ? prices.alta : 0)) * 100) / 100
+        : null;
+    const canPayOnline = pricing.athMovil && total !== null;
+    const payOnline = canPayOnline && paymentMethod === 'ath';
 
     const qtyOptions = formData.type === 'Caja'
         ? ['1', '2', '3']
@@ -73,6 +122,10 @@ const OrderForm = () => {
         if (!formData.qty) newErrors.qty = 'Requerido';
         if (!formData.type) newErrors.type = 'Requerido';
         if (!formData.priority) newErrors.priority = 'Requerido';
+
+        if (payOnline && !isValidPhone(athPhone || formData.phone)) {
+            newErrors.athPhone = 'Teléfono inválido';
+        }
 
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
@@ -101,41 +154,104 @@ const OrderForm = () => {
         setErrors((prev) => ({ ...prev, [name]: '' }));
     };
 
-    const handleSubmit = () => {
-        if (!validateForm()) return;
-
-        const fullAddress = `${formData.address}, ${formData.city}, PR ${formData.zip}`;
+    // Emails the order to the business. The payment goes in the message so that it
+    // shows up without changing the EmailJS template.
+    const sendOrderEmail = (order, orderTotal, paymentText) => {
+        const fullAddress = `${order.address}, ${order.city}, PR ${order.zip}`;
         const googleMapsLink = `https://www.google.com/maps?q=${encodeURIComponent(fullAddress)}`;
+        const message = [
+            order.message,
+            orderTotal !== null && `Total: $${orderTotal.toFixed(2)}`,
+            `Pago: ${paymentText}`,
+        ].filter(Boolean).join('\n');
 
-        const updatedFormData = { ...formData, googleMapsLink };
-
-        emailjs.send(
+        return emailjs.send(
             'service_ftvabkw',
             'template_0wvhq0f',
-            updatedFormData,
+            { ...order, message, googleMapsLink },
             'Zvmp-FaoqlRvuxVVp'
-        )
-            .then((result) => {
-                // Send SMS notification
-                fetch(`${API_BASE_URL}/api/notify-order`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ customerName: formData.name }),
-                })
-                    .then(res => res.json())
-                    .catch(err => console.error('SMS notification failed:', err));
+        );
+    };
 
-                setConfirmationOpen(true);
-                setOpen(false);
-                setFormData(defaultFormData);
-                setErrors({});
-                // navigate('/thankyou');
+    const finishOrder = () => {
+        setConfirmationOpen(true);
+        setOpen(false);
+        setFormData(defaultFormData);
+        setErrors({});
+        // navigate('/thankyou');
+    };
 
-            })
-            .catch((error) => {
-                console.error('Email error:', error);
-                alert('Failed to send order. Please try again.');
+    const submitPayOnDelivery = async () => {
+        try {
+            await sendOrderEmail(formData, total, 'al recibir');
+        } catch (error) {
+            console.error('Email error:', error);
+            alert('Failed to send order. Please try again.');
+            return;
+        }
+
+        // Send SMS notification
+        fetch(`${API_BASE_URL}/api/notify-order`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ customerName: formData.name }),
+        })
+            .then(res => res.json())
+            .catch(err => console.error('SMS notification failed:', err));
+
+        finishOrder();
+    };
+
+    const startAthMovilPayment = async () => {
+        try {
+            const res = await fetch(`${API_BASE_URL}/api/payments/ath-movil`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    order: formData,
+                    athPhone: athPhone || formData.phone,
+                    expectedTotal: total,
+                }),
             });
+            const data = await res.json();
+            if (!res.ok) {
+                if (res.status === 409) loadPricing();
+                setSubmitError(data.message);
+                return;
+            }
+            const newPayment = { ...data, order: formData };
+            storePayment(newPayment);
+            setPayment(newPayment);
+        } catch (error) {
+            console.error('ATH Móvil payment error:', error);
+            setSubmitError('Error de conexión. Intente de nuevo.');
+        }
+    };
+
+    const handleSubmit = async () => {
+        setSubmitError('');
+        if (!validateForm()) return;
+
+        setSubmitting(true);
+        await (payOnline ? startAthMovilPayment() : submitPayOnDelivery());
+        setSubmitting(false);
+    };
+
+    const handlePaid = ({ referenceNumber }) => {
+        const { order, total: paidTotal } = payment;
+        storePayment(null);
+        setPayment(null);
+        // The server already texted the paid order to the business, so an email
+        // problem must not make the customer think that the payment failed.
+        sendOrderEmail(order, paidTotal, `PAGADO con ATH Móvil. Ref. ${referenceNumber}`)
+            .catch((error) => console.error('Email error:', error));
+        finishOrder();
+    };
+
+    const handlePaymentClosed = () => {
+        storePayment(null);
+        setPayment(null);
+        setOpen(true);
     };
 
     const handleCancel = () => {
@@ -145,7 +261,11 @@ const OrderForm = () => {
     };
 
     const handleOpen = () => {
+        loadPricing();
         setErrors({});
+        setSubmitError('');
+        setPaymentMethod('entrega');
+        setAthPhone('');
         setFormData(defaultFormData);
         setOpen(true);
     };
@@ -331,6 +451,11 @@ const OrderForm = () => {
                                 <FormControlLabel value="normal" control={<Radio />} label="Normal" />
                                 <FormControlLabel value="alta" control={<Radio />} label="Alta" />
                             </RadioGroup>
+                            {prices.alta && (
+                                <Typography variant="body2">
+                                    Prioridad alta: cargo adicional de ${prices.alta.toFixed(2)}
+                                </Typography>
+                            )}
                         </FormControl>
                     </FormControl>
                     <TextField
@@ -343,14 +468,55 @@ const OrderForm = () => {
                         multiline
                         rows={2}
                     />
+                    {total !== null && (
+                        <Typography variant="h6" mt={1}>Total: ${total.toFixed(2)}</Typography>
+                    )}
+                    {canPayOnline && (
+                        <FormControl component="fieldset" fullWidth margin="dense">
+                            <FormLabel component="legend">Método de pago</FormLabel>
+                            <RadioGroup
+                                name="paymentMethod"
+                                value={paymentMethod}
+                                onChange={(e) => setPaymentMethod(e.target.value)}
+                            >
+                                <FormControlLabel value="entrega" control={<Radio />} label="Pagar al recibir" />
+                                <FormControlLabel value="ath" control={<Radio />} label="ATH Móvil" />
+                            </RadioGroup>
+                        </FormControl>
+                    )}
+                    {payOnline && (
+                        <TextField
+                            label="Teléfono de ATH Móvil"
+                            type="tel"
+                            fullWidth
+                            margin="dense"
+                            value={athPhone}
+                            onChange={(e) => {
+                                setAthPhone(e.target.value);
+                                setErrors((prev) => ({ ...prev, athPhone: '' }));
+                            }}
+                            placeholder={formData.phone}
+                            error={!!errors.athPhone}
+                            helperText={errors.athPhone || 'Déjelo en blanco si es el mismo de arriba'}
+                        />
+                    )}
+                    {submitError && <Alert severity="error" sx={{ mt: 1 }}>{submitError}</Alert>}
                     <Box mt={2} display="flex" justifyContent="space-between">
                         <Button onClick={handleCancel}>Cancelar</Button>
-                        <Button variant="contained" onClick={handleSubmit}>
+                        <Button variant="contained" onClick={handleSubmit} disabled={submitting}>
                             Ordenar
                         </Button>
                     </Box>
                 </Box>
             </Modal>
+            {payment && (
+                <AthMovilPaymentDialog
+                    key={payment.id}
+                    payment={payment}
+                    onCompleted={handlePaid}
+                    onClose={handlePaymentClosed}
+                />
+            )}
             <OrderSubmittedDialog
                 open={confirmationOpen}
                 onClose={() => setConfirmationOpen(false)}

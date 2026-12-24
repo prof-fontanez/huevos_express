@@ -10,7 +10,6 @@ import notifyRouter from './routes/notifications.js';
 import eventsRouter from './routes/events.js';
 import paymentsRouter from './routes/payments.js';
 import { resumePendingPayments } from './utils/athPayments.js';
-import Telnyx from 'telnyx';
 
 // ✅ Load environment variables early (only in development)
 if (process.env.NODE_ENV !== 'production') {
@@ -36,42 +35,12 @@ app.use(cors({
 }));
 app.use(express.json());
 
-// ✅ Telnyx initialization
-const telnyx = Telnyx(process.env.TELNYX_API_KEY);
-
 app.get('/api/test-env', (req, res) => {
   res.json({
     NODE_ENV: process.env.NODE_ENV,
     TELNYX_API_KEY: process.env.TELNYX_API_KEY ? '✅ loaded' : '❌ missing',
     TELNYX_PHONE_NUMBER: process.env.TELNYX_PHONE_NUMBER ? '✅ loaded' : '❌ missing',
   });
-});
-
-// ✅ Optional: SMS test endpoint (used only if needed)
-app.post('/send-sms', async (req, res) => {
-  const { to, text } = req.body;
-  const from = process.env.TELNYX_PHONE_NUMBER;
-
-  if (!to || !text) {
-    return res.status(400).json({ error: 'Missing "to" or "text" in request body.' });
-  }
-
-  try {
-    const response = await telnyx.messages.create({
-      from,
-      to,
-      text,
-      media_urls: [] // Optional
-    });
-
-    res.status(200).json({
-      message: 'Message sent successfully!',
-      messageId: response.data.id
-    });
-  } catch (error) {
-    console.error('Telnyx Error:', error?.raw?.errors || error);
-    res.status(500).json({ error: 'Failed to send SMS' });
-  }
 });
 
 // ✅ Register routes

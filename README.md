@@ -69,7 +69,6 @@ src/
 │ ├── ProductForm.jsx
 │ ├── ProductFormActions.jsx
 │ ├── ProductPayment.jsx
-│ ├── ProductQrPayment.jsx
 │ ├── ProductSelector.jsx
 │ ├── Ticker.jsx
 │ └── YearSection.jsx

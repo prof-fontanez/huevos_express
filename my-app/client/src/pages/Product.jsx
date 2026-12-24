@@ -8,7 +8,6 @@ import BusinessHours from '../components/BusinessHours';
 import OrderForm from '../components/OrderForm';
 import GoogleMapsWidget from '../components/GoogleMapsWidget';
 import ProductBox from '../components/ProductBox';
-import ProductQrPayment from '../components/ProductQrPayment';
 import { useBusiness } from '../context/BusinessContext';
 
 const Product = () => {
@@ -33,12 +32,6 @@ const Product = () => {
             <Box sx={{ textAlign: 'center', mt: 1 }}>
                 <Typography variant="h6">Órdenes de entrega</Typography>
                 <OrderForm />
-            </Box>
-
-            {/* QR Payment Section */}
-            <Box sx={{ textAlign: 'center', mt: 1 }}>
-                <Typography variant="h6" sx={{ textAlign: 'center' }}>Pague Aquí</Typography>
-                <ProductQrPayment />
             </Box>
 
             {/* Business section - show once if error, otherwise show all */}

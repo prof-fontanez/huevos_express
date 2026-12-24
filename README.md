@@ -96,11 +96,15 @@ src/
 - Product admin page for CRUD operations with tooltip support
 - Payment product selector with checkout dialog
 
-### Payment (SumUp Integration — pending API credentials)
-- Product selection dropdown filtered by products with prices
-- Checkout dialog showing product details, IVU (11.5%), and total
-- SumUp Hosted Checkout integration ready — redirects to SumUp's hosted payment page
-- No card data stored or handled by the app — fully PCI compliant via SumUp
+### Payment (ATH Móvil)
+- The order form shows the total and lets customers pay with ATH Móvil or on delivery
+- Prices and the high-priority charge are in the `order_prices` table
+- The customer confirms in the ATH Móvil app; the server then charges and texts the business (`server/utils/athPayments.js`)
+- Without `ATHM_PUBLIC_TOKEN` on the server, the form only offers pay on delivery
+- There is no sandbox: with a real token, every payment is real
+- Refunds are made in the ATH Business app
+- Setup: run `server/migrations/001_ath_movil.sql`, then add `ATHM_PUBLIC_TOKEN` to the server environment
+- Tests: `npm test` in `server` (needs a local MySQL with TLS) and `npx playwright test ath-movil` in `client`; neither one makes real payments
 
 ### Business Information
 - `BusinessContext` — single API call shared across all business components
@@ -150,12 +154,5 @@ src/
 
 - All Dependabot alerts resolved
 - Database password encrypted with AES-256-CBC before storage in `.env`
-- No payment card data is stored or processed by this app — handled entirely by SumUp
+- No payment card data is stored or processed by this app — payments happen in the ATH Móvil app
 - `.env` files are in `.gitignore` and never committed
-
-## Pending
-
-- SumUp API credentials — contact SumUp to set up merchant account and obtain API key
-- Add `SUMUP_API_KEY` and `CLIENT_URL` to server `.env` files and Render environment variables once credentials are available
-
-

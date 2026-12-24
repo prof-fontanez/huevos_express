@@ -72,10 +72,12 @@ const OrderForm = () => {
         message: '',
     };
 
+    const DEFAULT_PAYMENT_METHOD = 'ath'; // 'entrega' or 'ath'
+
     const [payment, setPayment] = useState(loadPayment); // { id, total, order }
     const [formData, setFormData] = useState(payment?.order ?? defaultFormData);
     const [pricing, setPricing] = useState({ prices: {}, athMovil: false });
-    const [paymentMethod, setPaymentMethod] = useState('entrega');
+    const [paymentMethod, setPaymentMethod] = useState(DEFAULT_PAYMENT_METHOD);
     const [athPhone, setAthPhone] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState('');
@@ -264,7 +266,7 @@ const OrderForm = () => {
         loadPricing();
         setErrors({});
         setSubmitError('');
-        setPaymentMethod('entrega');
+        setPaymentMethod(DEFAULT_PAYMENT_METHOD);
         setAthPhone('');
         setFormData(defaultFormData);
         setOpen(true);
@@ -429,7 +431,7 @@ const OrderForm = () => {
                             <Stack direction="row" alignItems="center" spacing={1} mb={1}>
                                 <FormLabel component="legend">Prioridad</FormLabel>
                                 <Tooltip
-                                    title="Baja: 3-5 días hábiles, Normal: 1-2 días hábiles, Alta: Dentro de 6 horas"
+                                    title="Baja: 3-5 días hábiles, Normal: 2-3 días hábiles, Alta: 1 día hábil"
                                     enterTouchDelay={0}
                                     leaveTouchDelay={3000} // Stays open briefly
                                     disableInteractive

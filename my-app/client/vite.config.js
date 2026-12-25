@@ -11,7 +11,7 @@ export default defineConfig({
         '/product',
         '/history',
         '/heroes',
-        '/activities',
+        '/calendar',
       ],
     }),
   ],

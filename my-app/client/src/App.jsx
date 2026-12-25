@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import Home from './pages/Home';
 import MyHistory from './pages/MyHistory';
 import Product from './pages/Product';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -25,7 +26,7 @@ function App() {
           <Route path="/heroes" element={<MyHeroes />} />
           <Route path="/product" element={<Product />} />
           <Route path="/history" element={<MyHistory />} />
-          <Route path="/" element={<MyHistory />} />
+          <Route path="/" element={<Home />} />
         </Route>
       </Routes>
     </ErrorBoundary>

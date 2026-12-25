@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 
 
 const basePages = [
-    { label: 'Mi Historia', path: '/' },
+    { label: 'Inicio', path: '/' },
     { label: 'Producto', path: '/product' },
     { label: 'Héroes', path: '/heroes' },
     { label: 'Calendario', path: '/calendar'},

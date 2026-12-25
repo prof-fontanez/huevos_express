@@ -36,6 +36,7 @@ jobs:
           cache: npm
           cache-dependency-path: my-app/server/package-lock.json
       - run: npm ci
+      - run: npm run lint
       - run: npm test
         env:
           TEST_DB_USER: root
@@ -59,6 +60,8 @@ jobs:
           cache: npm
           cache-dependency-path: my-app/client/package-lock.json
       - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       # @submits tests send real orders, so they never run here

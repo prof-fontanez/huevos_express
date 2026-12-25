@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, Typography, CircularProgress } from '@mui/material';
 import axios from 'axios';
 import dayjs from 'dayjs';

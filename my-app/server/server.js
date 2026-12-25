@@ -1,7 +1,6 @@
 // server.js
 import express from 'express';
 import cors from 'cors';
-import { google } from 'googleapis';
 import productRoutes from './routes/products.js';
 import authRouter from './routes/auth.js';
 import businessRoute from './routes/business.js';

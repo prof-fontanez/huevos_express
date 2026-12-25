@@ -146,8 +146,9 @@ Any other address shows "Página no encontrada".
 
 ## Tests
 
-GitHub Actions runs the server tests, the client build and the browser tests on every pull request.
+GitHub Actions runs ESLint, the server tests, the client build and the browser tests on every pull request.
 
+- **Code:** `npm run lint` in `my-app/client` and `my-app/server`, and `npm run typecheck` in `my-app/client` for the browser tests
 - **Server:** `npm test` in `my-app/server`. Needs a local MySQL with TLS, and `TEST_DB_USER` and `TEST_DB_PASSWORD`
 - **Browser:** `npx playwright test --grep-invert @submits` in `my-app/client`, with `VITE_API_BASE_URL=http://localhost:5000` so that nothing reaches production
 

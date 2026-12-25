@@ -19,6 +19,7 @@ import { orderSms } from './orderSms.js';
 const POLL_MS = Number(process.env.ATHM_POLL_MS) || 3000;
 const GIVE_UP_MINUTES = 15; // ATH Móvil expires payments after 10
 const PENDING = ['OPEN', 'AUTHORIZING'];
+const KEEP_PERSONAL_DATA_DAYS = 90; // the privacy page says so too
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -171,6 +172,26 @@ export async function resumePendingPayments() {
         rows.forEach(({ id }) => track(id));
     } catch (error) {
         console.error('Could not resume ATH Móvil payments:', error.message);
+    }
+}
+
+// Deletes who ordered and where from old payments. The amount, reference, dates,
+// and what was ordered stay, for the business records.
+export async function deleteOldPersonalData() {
+    try {
+        const [{ affectedRows }] = await db.execute(
+            // updated_at would change by itself, and it says when the order was paid
+            `UPDATE ath_payments
+             SET order_data = JSON_OBJECT(
+                     'qty', order_data->'$.qty', 'type', order_data->'$.type', 'priority', order_data->'$.priority'),
+                 updated_at = updated_at
+             WHERE created_at < NOW() - INTERVAL ${KEEP_PERSONAL_DATA_DAYS} DAY
+               AND status NOT IN ('OPEN', 'AUTHORIZING')
+               AND JSON_CONTAINS_PATH(order_data, 'one', '$.name')`
+        );
+        if (affectedRows) console.log('Deleted the personal data of %d old payments', affectedRows);
+    } catch (error) {
+        console.error('Could not delete old personal data:', error.message);
     }
 }
 

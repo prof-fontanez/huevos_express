@@ -1,6 +1,7 @@
 // server.js
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import productRoutes from './routes/products.js';
 import authRouter from './routes/auth.js';
 import businessRoute from './routes/business.js';
@@ -24,6 +25,7 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 app.set('trust proxy', 2);
+app.use(helmet()); // standard security headers
 app.use(cors({
     origin: [
         'https://www.huevosexpresspr.com',

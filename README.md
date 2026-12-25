@@ -30,6 +30,12 @@ Install the packages in `my-app`, `my-app/client` and `my-app/server` with `npm 
 | `npm run preview` | `my-app/client` | Previews the production build |
 | `npm start` | `my-app/server` | Starts the server on port 5000 |
 
+For a new database, run the files in `my-app/server/migrations` in order. Then create the first admin from `my-app/server`, which asks for the password:
+
+```
+node scripts/createAdmin.js <username>
+```
+
 Without `VITE_API_BASE_URL`, the client uses the **production** server, even in development.
 
 ## Environment Variables
@@ -78,8 +84,9 @@ my-app/
 │       └── index.jsx    # Entry point and theme
 └── server/
     ├── middleware/  # Admin authentication
-    ├── migrations/  # SQL for order prices and payments
+    ├── migrations/  # SQL for every table
     ├── routes/      # API routes
+    ├── scripts/     # Creates admin users
     ├── test/        # Server tests
     ├── utils/       # ATH Móvil, email, text messages and Google Sheets
     └── server.js    # Entry point

@@ -12,6 +12,8 @@ ufw allow from <range> to any port 3306 proto tcp
 
 ## Daily Backup
 
+It runs at 3:30 AM, server time. The result is in `/var/log/huevos-backup.log`.
+
 `backup-database.sh` copies the database every night, encrypts it with [age](https://age-encryption.org), and sends it to Google Drive with [rclone](https://rclone.org). It keeps 30 days.
 
 - The server only has the public key, so it cannot open the copies. **Without the private key, nobody can.** Keep it in a password manager, not on the server and not in this repo.
@@ -39,9 +41,10 @@ ufw allow from <range> to any port 3306 proto tcp
    PING_URL=
    ```
 5. Run `backup-huevos-express` once, and check that the file is in Drive.
-6. Schedule it in `/etc/cron.d/huevos-backup`:
+6. Schedule it in `/etc/cron.d/huevos-backup`. The first line matters: without it, cron does not find `age`.
    ```
-   30 7 * * * root /usr/local/bin/backup-huevos-express >> /var/log/huevos-backup.log 2>&1
+   PATH=/usr/local/bin:/usr/bin:/bin
+   30 3 * * * root /usr/local/bin/backup-huevos-express >> /var/log/huevos-backup.log 2>&1
    ```
 
 ### Restore

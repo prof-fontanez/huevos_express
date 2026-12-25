@@ -6,10 +6,5 @@
     "client": "npm start --prefix client",
     "server": "npm start --prefix server",
     "dev": "concurrently \"npm run server\" \"npm run client\""
-  },
-  "dependencies": {
-    "axios": "^1.15.0",
-    "form-data": "^4.0.5",
-    "mysql2": "^3.14.1"
   }
 }

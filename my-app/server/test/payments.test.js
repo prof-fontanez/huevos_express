@@ -158,6 +158,23 @@ test('refuses a database server signed by another authority', async () => {
     await assert.rejects(mysql.createConnection({ host, user, password, ssl }), /certificate/i);
 });
 
+test('repairs a badly pasted certificate, and reports one it cannot read', async () => {
+    const { getSslOptions } = await import('../db.js');
+    const pem = tls.rootCertificates.find((text) => new crypto.X509Certificate(text).ca);
+    const { ca } = getSslOptions(pem);
+    assert.equal(new crypto.X509Certificate(ca).fingerprint256, new crypto.X509Certificate(pem).fingerprint256);
+    for (const pasted of [`"${pem}"`, pem.replaceAll('\n', ' '), pem.replaceAll('\n', '\\n'), pem.replaceAll('\n', '\r\n'), `DB_SSL_CA=${pem}`]) {
+        assert.deepEqual(getSslOptions(pasted), { ca, rejectUnauthorized: true });
+    }
+
+    const log = mock.method(console, 'warn', () => {});
+    for (const wrong of ['-----BEGIN CERTIFICATE-----\nsubject=CN=MySQL\n-----END CERTIFICATE-----', pem.slice(0, 300), 'x']) {
+        assert.deepEqual(getSslOptions(wrong), { rejectUnauthorized: false });
+    }
+    assert.equal(log.mock.callCount(), 3);
+    log.mock.restore();
+});
+
 test('lists prices as numbers', async () => {
     assert.deepEqual((await request('GET', '/prices')).body, {
         prices: { Platos: 18.1, alta: 20 }, athMovil: true,

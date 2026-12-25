@@ -40,6 +40,6 @@ test('logging in, the admin page and logging out are in Spanish', async ({ page 
 test('the footer has the registration and the date of the last update', async ({ page }) => {
   await page.goto('/');
   const footer = page.getByRole('contentinfo');
-  await expect(footer).toContainText('Comercio registrado: 0186581-0023');
+  await expect(footer).toContainText('Comercio registrado: 0186581-0011, válido hasta el 31 de mayo de 2028');
   await expect(footer).toContainText(/Última actualización: \d{1,2} de [a-z]+ de \d{4}/);
 });

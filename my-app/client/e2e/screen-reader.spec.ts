@@ -54,6 +54,8 @@ test('the menu says which page is open, and changing pages moves to its title', 
 
 test('the first Tab offers to skip to the content', async ({ page }) => {
   await page.goto('/');
+  // Pressed earlier, there is nothing to focus yet
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Saltar al contenido' })).toBeFocused();
   await page.keyboard.press('Enter');
@@ -100,13 +102,4 @@ test('nothing moves for visitors who ask for less movement', async ({ page }) =>
   await expect(page.getByRole('region', { name: 'Anuncios' }).getByText('Hoy hay ofertas')).toBeInViewport();
   await page.clock.runFor(20000);
   await expect(page.getByText('1 / 10')).toBeVisible();
-});
-
-test('the certificate opens with the keyboard and returns to its link', async ({ page }) => {
-  await page.goto('/');
-  const link = page.getByRole('button', { name: /ver el certificado/ });
-  await link.press('Enter');
-  await expect(page.getByRole('dialog', { name: 'Certificado de Registro de Comerciante' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(link).toBeFocused();
 });

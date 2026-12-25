@@ -19,6 +19,7 @@ export async function sendOrderEmail(order, total, paymentText) {
         accessToken: process.env.EMAILJS_PRIVATE_KEY,
         template_params: {
             ...order,
+            business: order.business || 'N/A',
             message: [order.message, `Total: $${total}`, `Pago: ${paymentText}`].filter(Boolean).join('\n'),
             googleMapsLink: `https://www.google.com/maps?q=${encodeURIComponent(fullAddress)}`,
         },

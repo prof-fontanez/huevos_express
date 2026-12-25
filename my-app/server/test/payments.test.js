@@ -174,6 +174,7 @@ test('charges once after the customer confirms, and notifies the business once',
     const email = await waitForEmail();
     assert.equal(email.accessToken, 'private');
     assert.equal(email.template_params.name, 'Ana');
+    assert.equal(email.template_params.business, 'Café');
     assert.equal(email.template_params.message, 'Total: $54.30\nPago: PAGADO con ATH Móvil. Ref. ref-1');
     assert.match(email.template_params.googleMapsLink, /Cidra/);
     const [[row]] = await db.query('SELECT auth_token FROM ath_payments WHERE id = ?', [body.id]);
@@ -186,7 +187,7 @@ test('takes a home order without a business, and maps the address', async () => 
     ath.status = 'CONFIRM';
     await waitFor(body.id, 'COMPLETED');
     const { template_params: params } = await waitForEmail();
-    assert.equal(params.business, '');
+    assert.equal(params.business, 'N/A');
     assert.equal(new URL(params.googleMapsLink).searchParams.get('q'), 'Calle 1, Cidra, PR 00739');
 });
 

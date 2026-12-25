@@ -170,7 +170,7 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
         return emailjs.send(
             'service_ftvabkw',
             'template_0wvhq0f',
-            { ...formData, message, googleMapsLink },
+            { ...formData, business: formData.business.trim() || 'N/A', message, googleMapsLink },
             'Zvmp-FaoqlRvuxVVp'
         );
     };

@@ -70,6 +70,7 @@ Environment files are in `.gitignore`. In production, the variables are set in V
 
 ```text
 .github/workflows/   # Tests for every pull request
+ops/                 # Database server: firewall and daily backup
 my-app/
 ├── client/
 │   ├── e2e/         # Playwright browser tests
@@ -168,7 +169,7 @@ The footer shows the date of the last commit in the deployed build. Price change
 
 - **Client:** Vercel (Framework: Vite, Root: `my-app/client`)
 - **Server:** Render
-- **Database:** MySQL on Kamatera
+- **Database:** MySQL on Kamatera. Its firewall and daily backup are in [ops/README.md](ops/README.md)
 
 ## Security Notes
 

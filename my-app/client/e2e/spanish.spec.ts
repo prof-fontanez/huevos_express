@@ -37,9 +37,9 @@ test('logging in, the admin page and logging out are in Spanish', async ({ page 
   await expect(page.getByRole('button', { name: 'Iniciar sesión' })).toBeVisible();
 });
 
-test('the footer has the registration and no made-up update time', async ({ page }) => {
+test('the footer has the registration and the date of the last update', async ({ page }) => {
   await page.goto('/');
   const footer = page.getByRole('contentinfo');
   await expect(footer).toContainText('Comercio registrado: 0186581-0023');
-  await expect(footer).not.toContainText('Última actualización');
+  await expect(footer).toContainText(/Última actualización: \d{1,2} de [a-z]+ de \d{4}/);
 });

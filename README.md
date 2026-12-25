@@ -145,6 +145,8 @@ Tests tagged `@submits` send **real orders and emails**. Leave them out unless t
 
 ## Deployment
 
+The footer shows the date of the last commit in the deployed build. Price changes in the database do not affect it.
+
 - **Client:** Vercel (Framework: Vite, Root: `my-app/client`)
 - **Server:** Render
 - **Database:** MySQL on Kamatera

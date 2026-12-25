@@ -95,8 +95,20 @@ test('pay on delivery emails the order with the total', async ({ page }) => {
   await ordenar(page).click();
   await expect(page.getByText(CONFIRMATION)).toBeVisible();
   expect(api.created).toHaveLength(0);
+  expect(api.emails[0].business).toBe('Café');
   expect(api.emails[0].message).toBe('Mensaje de prueba\nTotal: $54.00\nPago: al recibir');
   await expect.poll(() => api.sms).toBe(1);
+});
+
+test('a home order needs no business, and the map link has the address', async ({ page }) => {
+  const api = await mockApi(page);
+  await fillOrder(page);
+  await page.getByLabel('Nombre del negocio').fill('');
+  await page.getByLabel('Pagar al recibir').check();
+  await ordenar(page).click();
+  await expect(page.getByText(CONFIRMATION)).toBeVisible();
+  expect(api.emails[0].business).toBe('N/A');
+  expect(new URL(api.emails[0].googleMapsLink).searchParams.get('q')).toBe('Calle 1, Cidra, PR 00739');
 });
 
 test('a reload while waiting does not lose the payment', async ({ page }) => {

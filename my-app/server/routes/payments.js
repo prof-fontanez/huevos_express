@@ -26,16 +26,21 @@ const readLimiter = rateLimit({
 // Same limits as the order form
 const QTY_LIMITS = { Platos: [3, 11], Caja: [1, 3] };
 const PRIORITIES = ['baja', 'normal', 'alta'];
-const TEXT_FIELDS = ['name', 'business', 'address', 'city', 'zip', 'phone', 'email'];
+const REQUIRED_FIELDS = ['name', 'address', 'city', 'zip', 'phone', 'email'];
 
 // Returns a clean copy of the order, or null if it is not valid.
 function parseOrder(input) {
     const order = {};
-    for (const field of TEXT_FIELDS) {
+    for (const field of REQUIRED_FIELDS) {
         const value = input?.[field];
         if (typeof value !== 'string' || !value.trim() || value.length > 200) return null;
         order[field] = value.trim();
     }
+
+    // Optional: people also order for their homes
+    const business = input.business ?? '';
+    if (typeof business !== 'string' || business.length > 200) return null;
+    order.business = business.trim();
 
     const { type, priority, message } = input;
     const qty = Number(input.qty);

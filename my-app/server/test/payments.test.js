@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import http from 'node:http';
+import tls from 'node:tls';
 import express from 'express';
 import mysql from 'mysql2/promise';
 
@@ -150,6 +151,12 @@ const waitFor = async (id, status) => {
     }
     assert.fail(`never became ${status}`);
 };
+
+test('refuses a database server signed by another authority', async () => {
+    const { getSslOptions } = await import('../db.js');
+    const ssl = getSslOptions(tls.rootCertificates[0]);
+    await assert.rejects(mysql.createConnection({ host, user, password, ssl }), /certificate/i);
+});
 
 test('lists prices as numbers', async () => {
     assert.deepEqual((await request('GET', '/prices')).body, {

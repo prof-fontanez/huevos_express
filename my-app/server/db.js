@@ -19,12 +19,21 @@ const decrypt = (encryptedText) => {
     return decrypted;
 };
 
+// DB_SSL_CA is the certificate (PEM) of the authority that signed the MySQL
+// server's own. With it, we only talk to that server. MySQL's automatic
+// certificates do not carry the host name, so the name is not checked.
+export const getSslOptions = (ca = process.env.DB_SSL_CA) => {
+    if (ca) return { ca, rejectUnauthorized: true };
+    console.warn('DB_SSL_CA is missing: the identity of the database server is not verified');
+    return { rejectUnauthorized: false };
+};
+
 const pool = mysql.createPool({
     host: process.env.DB_HOST,
     user: process.env.DB_USER,
     password: decrypt(process.env.DB_PASSWORD),
     database: process.env.DB_NAME,
-    ssl: { rejectUnauthorized: false },
+    ssl: getSslOptions(),
 });
 
 export default pool;

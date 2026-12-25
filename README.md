@@ -50,6 +50,7 @@ Environment files are in `.gitignore`. In production, the variables are set in V
 |---|---|
 | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | MySQL. The password is encrypted |
 | `ENCRYPTION_KEY` | Decrypts `DB_PASSWORD` |
+| `DB_SSL_CA` | Certificate (PEM) of the authority that signed the MySQL server's own. Without it, the server's identity is not verified |
 | `JWT_SECRET` | Signs admin sessions |
 | `GOOGLE_API_KEY`, `PLACE_ID` | Business hours, address and reviews |
 | `GOOGLE_CREDENTIALS_JSON` | Google Sheets |

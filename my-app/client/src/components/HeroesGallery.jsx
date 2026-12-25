@@ -1,6 +1,5 @@
-import * as React from 'react';
-import { useEffect, useState } from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
+import { Typography } from '@mui/material';
+import Slideshow from './Slideshow';
 
 const itemData = [
     {
@@ -55,164 +54,41 @@ const itemData = [
     },
 ];
 
-const SLIDE_DURATION = 3000;
-const FADE_DURATION = 800;
-
-const HeroesGallery = () => {
-    const theme = useTheme();
-    const [currentIndex, setCurrentIndex] = useState(0);
-    const [visible, setVisible] = useState(true);
-    const [hovered, setHovered] = useState(false);
-
-    const intervalRef = React.useRef(null);
-    const remainingRef = React.useRef(SLIDE_DURATION);
-    const lastTickRef = React.useRef(null);
-
-    useEffect(() => {
-        if (hovered) {
-            // Pause — save remaining time
-            clearInterval(intervalRef.current);
-            if (lastTickRef.current) {
-                remainingRef.current -= Date.now() - lastTickRef.current;
-            }
-            return;
-        }
-
-        // Resume — start with remaining time then use full duration
-        const startSlide = () => {
-            setVisible(false);
-            setTimeout(() => {
-                setCurrentIndex((prev) => (prev + 1) % itemData.length);
-                setVisible(true);
-            }, FADE_DURATION);
-        };
-
-        lastTickRef.current = Date.now();
-        const timeout = setTimeout(() => {
-            startSlide();
-            lastTickRef.current = Date.now();
-            remainingRef.current = SLIDE_DURATION;
-            intervalRef.current = setInterval(() => {
-                startSlide();
-                lastTickRef.current = Date.now();
-            }, SLIDE_DURATION);
-        }, remainingRef.current);
-
-        return () => {
-            clearTimeout(timeout);
-            clearInterval(intervalRef.current);
-        };
-    }, [hovered]);
-
-    const item = itemData[currentIndex];
-
-    return (
-        <Box
-            sx={{
-                maxWidth: '1200px',
-                margin: '0 auto',
-                paddingLeft: 2,
-                paddingRight: 2,
-                paddingBottom: 2,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-            }}
-        >
-            <Typography variant="h4" sx={{ mb: 2 }}>Mis Héroes</Typography>
-            <Typography variant="body2" sx={{ mb: 4, textAlign: 'center' }}>
-                Que sirva esta página como tributo a aquellos que me dieron la mano y
-                siguen ayudándome a realizar ese sueño. Con ustedes, mis héroes.
-            </Typography>
-
-            {/* Slide counter */}
-            <Typography variant="body2" sx={{ mb: 2, color: 'text.secondary' }}>
-                {currentIndex + 1} / {itemData.length}
-            </Typography>
-
-            {/* Slide container */}
-            <Box
-                onMouseEnter={() => setHovered(true)}
-                onMouseLeave={() => setHovered(false)}
-                onTouchStart={() => setHovered(true)}
-                onTouchEnd={() => setHovered(false)}
-
+const slides = itemData.map(({ img, name, description }) => ({
+    image: img,
+    alt: name,
+    caption: (
+        <>
+            <Typography
+                variant="body1"
                 sx={{
-                    opacity: visible ? 1 : 0,
-                    transition: `opacity ${FADE_DURATION}ms ease-in-out`,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    width: '100%',
+                    color: '#ffffff',
+                    fontWeight: 'bold',
+                    fontSize: { xs: '0.9rem', sm: '1rem', md: '1.25rem' },
                 }}
             >
-                {/* Image + overlay container */}
-                <Box
-                    sx={{
-                        position: 'relative',
-                        width: { xs: '100%', md: '60%' },
-                        height: { xs: 300, sm: 400, md: 500 },
-                        borderRadius: 2,
-                        overflow: 'hidden',
-                    }}
-                >
-                    <Box
-                        component="img"
-                        src={item.img}
-                        alt={item.name}
-                        loading="lazy"
-                        sx={{
-                            width: '100%',
-                            height: '100%',
-                            objectFit: 'cover',
-                            objectPosition: 'center top',
-                            display: 'block',
-                        }}
-                    />
-                    <Box
-                        sx={{
-                            position: 'absolute',
-                            bottom: 0,
-                            left: 0,
-                            right: 0,
-                            bgcolor: 'rgba(0, 0, 0, 0.5)',
-                            p: { xs: 1.5, sm: 2, md: 3 },
-                        }}
-                    >
-                        <Typography
-                            variant="body1"
-                            sx={{
-                                color: '#ffffff',
-                                textAlign: 'center',
-                                fontWeight: 'bold',
-                                fontSize: { xs: '0.9rem', sm: '1rem', md: '1.25rem' },
-                            }}
-                        >
-                            {item.name}
-                        </Typography>
-                        <Typography
-                            variant="body2"
-                            sx={{
-                                color: '#eeeeee',
-                                textAlign: 'center',
-                                fontSize: { xs: '0.75rem', sm: '0.875rem', md: '1rem' },
-                            }}
-                        >
-                            {item.description}
-                        </Typography>
-                    </Box>
-                </Box>
-            </Box>
+                {name}
+            </Typography>
+            <Typography
+                variant="body2"
+                sx={{ color: '#eeeeee', fontSize: { xs: '0.75rem', sm: '0.875rem', md: '1rem' } }}
+            >
+                {description}
+            </Typography>
+        </>
+    ),
+}));
 
-            {/* Preload next image */}
-            <Box
-                component="img"
-                src={itemData[(currentIndex + 1) % itemData.length].img}
-                alt=""
-                sx={{ display: 'none' }}
-            />
-        </Box>
-    );
-};
+const HeroesGallery = () => (
+    <Slideshow
+        title="Mis Héroes"
+        intro="Que sirva esta página como tributo a aquellos que me dieron la mano y siguen ayudándome a realizar ese sueño. Con ustedes, mis héroes."
+        slides={slides}
+        duration={3000}
+        frameSx={{ height: { xs: 300, sm: 400, md: 500 } }}
+        imageSx={{ height: '100%', objectPosition: 'center top' }}
+        captionSx={{ p: { xs: 1.5, sm: 2, md: 3 } }}
+    />
+);
 
 export default HeroesGallery;

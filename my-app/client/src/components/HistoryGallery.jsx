@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
+import { Typography } from '@mui/material';
+import Slideshow from './Slideshow';
 
 const sections = [
     {
@@ -54,145 +54,20 @@ const sections = [
     },
 ];
 
-const SLIDE_DURATION = 5000;
-const FADE_DURATION = 800;
+const slides = sections.map(({ id, imageUrl, text }) => ({
+    image: imageUrl,
+    alt: `Foto ${id} de Mi Historia`,
+    caption: <Typography variant="body1" sx={{ color: '#ffffff' }}>{text}</Typography>,
+}));
 
-const HistoryGallery = () => {
-    const theme = useTheme();
-    const [currentIndex, setCurrentIndex] = useState(0);
-    const [visible, setVisible] = useState(true);
-    const [hovered, setHovered] = useState(false);
-
-    const intervalRef = React.useRef(null);
-    const remainingRef = React.useRef(SLIDE_DURATION);
-    const lastTickRef = React.useRef(null);
-
-    useEffect(() => {
-        if (hovered) {
-            // Pause — save remaining time
-            clearInterval(intervalRef.current);
-            if (lastTickRef.current) {
-                remainingRef.current -= Date.now() - lastTickRef.current;
-            }
-            return;
-        }
-
-        // Resume — start with remaining time then use full duration
-        const startSlide = () => {
-            setVisible(false);
-            setTimeout(() => {
-                setCurrentIndex((prev) => (prev + 1) % sections.length);
-                setVisible(true);
-            }, FADE_DURATION);
-        };
-
-        lastTickRef.current = Date.now();
-        const timeout = setTimeout(() => {
-            startSlide();
-            lastTickRef.current = Date.now();
-            remainingRef.current = SLIDE_DURATION;
-            intervalRef.current = setInterval(() => {
-                startSlide();
-                lastTickRef.current = Date.now();
-            }, SLIDE_DURATION);
-        }, remainingRef.current);
-
-        return () => {
-            clearTimeout(timeout);
-            clearInterval(intervalRef.current);
-        };
-    }, [hovered]);
-
-    const section = sections[currentIndex];
-
-    return (
-        <Box
-            sx={{
-                maxWidth: '1200px',
-                margin: '0 auto',
-                paddingLeft: 2,
-                paddingRight: 2,
-                paddingBottom: 2,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-            }}
-        >
-            <Typography variant="h4" sx={{ mb: 4 }}>Mi Historia</Typography>
-
-            {/* Slide counter */}
-            <Typography variant="body2" sx={{ mb: 2, color: 'text.secondary' }}>
-                {currentIndex + 1} / {sections.length}
-            </Typography>
-
-            {/* Slide container */}
-            <Box
-                onMouseEnter={() => setHovered(true)}
-                onMouseLeave={() => setHovered(false)}
-                onTouchStart={() => setHovered(true)}
-                onTouchEnd={() => setHovered(false)}
-                sx={{
-                    opacity: visible ? 1 : 0,
-                    transition: `opacity ${FADE_DURATION}ms ease-in-out`,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    width: '100%',
-                }}
-            >
-                {/* Image + overlay container */}
-                <Box
-                    sx={{
-                        position: 'relative',
-                        width: { xs: '100%', md: '60%' },
-                        borderRadius: 2,
-                        overflow: 'hidden',
-                    }}
-                >
-                    <Box
-                        component="img"
-                        src={section.imageUrl}
-                        alt={`Foto ${section.id} de Mi Historia`}
-                        loading="lazy"
-                        sx={{
-                            width: '100%',
-                            maxHeight: 400,
-                            objectFit: 'cover',
-                            display: 'block',
-                            borderRadius: 2,
-                        }}
-                    />
-                    <Box
-                        sx={{
-                            position: 'absolute',
-                            bottom: 0,
-                            left: 0,
-                            right: 0,
-                            bgcolor: 'rgba(0, 0, 0, 0.5)',
-                            p: 2,
-                            borderBottomLeftRadius: 8,
-                            borderBottomRightRadius: 8,
-                        }}
-                    >
-                        <Typography
-                            variant="body1"
-                            sx={{ color: '#ffffff', textAlign: 'center' }}
-                        >
-                            {section.text}
-                        </Typography>
-                    </Box>
-                </Box>
-            </Box>
-
-            {/* Preload next image */}
-            <Box
-                component="img"
-                src={sections[(currentIndex + 1) % sections.length].imageUrl}
-                alt=""
-                sx={{ display: 'none' }}
-            />
-        </Box>
-    );
-};
+const HistoryGallery = () => (
+    <Slideshow
+        title="Mi Historia"
+        slides={slides}
+        duration={5000}
+        imageSx={{ maxHeight: 400, borderRadius: 2 }}
+        captionSx={{ p: 2, borderBottomLeftRadius: 8, borderBottomRightRadius: 8 }}
+    />
+);
 
 export default HistoryGallery;

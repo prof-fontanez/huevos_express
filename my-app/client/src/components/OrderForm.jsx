@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 // import { useNavigate } from 'react-router-dom';
 import {
     Alert,
@@ -24,6 +24,9 @@ import AthMovilPaymentDialog from './AthMovilPaymentDialog';
 import OrderSubmittedDialog from './OrderSubmittedDialog';
 import { API_BASE_URL } from '../config';
 import emailjs from '@emailjs/browser';
+import { visuallyHidden } from '@mui/utils';
+
+const PRIORITY_HELP = 'Baja: 3 a 5 días hábiles. Normal: 2 a 3 días hábiles. Alta: 1 día hábil.';
 
 // Remembers a payment in progress, in case the phone reloads the page while the
 // customer is in the ATH Móvil app.
@@ -82,6 +85,16 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
     const [athPhone, setAthPhone] = useState(draft.athPhone ?? '');
     const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState('');
+    const formRef = useRef(null);
+    const showErrorRef = useRef(false);
+
+    // After trying to order, goes to the first field with a problem. Screen
+    // readers then say its name and what is wrong.
+    useEffect(() => {
+        if (!showErrorRef.current) return;
+        showErrorRef.current = false;
+        formRef.current?.querySelector('[aria-invalid="true"]')?.focus();
+    }, [errors]);
 
     useEffect(() => {
         draft = { formData, paymentMethod, athPhone };
@@ -133,6 +146,7 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
             newErrors.athPhone = 'Teléfono inválido';
         }
 
+        showErrorRef.current = true;
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
     };
@@ -155,7 +169,8 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
     };
 
     const handleChange = (e) => {
-        const { name, value } = e.target;
+        const { name } = e.target;
+        const value = name === 'zip' ? e.target.value.replace(/\D/g, '') : e.target.value;
         setFormData((prev) => ({ ...prev, [name]: value }));
         setErrors((prev) => ({ ...prev, [name]: '' }));
     };
@@ -283,6 +298,10 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
             <Typography variant='body2'>Tres platos o más</Typography>
             <Modal open={open} onClose={handleClose}>
                 <Box
+                    ref={formRef}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="order-form-title"
                     sx={{
                         position: 'absolute',
                         top: '50%',
@@ -303,13 +322,14 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
                         '@media (max-width: 400px)': { width: '95%' },
                     }}
                 >
-                    <Typography variant="h6" gutterBottom>
+                    <Typography id="order-form-title" variant="h6" component="h2" gutterBottom>
                         Nueva Orden
                     </Typography>
                     <TextField
                         label="Nombre"
                         name="name"
                         type="text"
+                        autoComplete="name"
                         fullWidth
                         margin="dense"
                         value={formData.name}
@@ -323,6 +343,7 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
                         label="Nombre del negocio (opcional)"
                         name="business"
                         type="text"
+                        autoComplete="organization"
                         fullWidth
                         margin="dense"
                         value={formData.business}
@@ -333,6 +354,7 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
                         label="Dirección"
                         name="address"
                         type="text"
+                        autoComplete="street-address"
                         fullWidth
                         margin="dense"
                         value={formData.address}
@@ -345,6 +367,7 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
                         label="Pueblo"
                         name="city"
                         type="text"
+                        autoComplete="address-level2"
                         fullWidth
                         margin="dense"
                         value={formData.city}
@@ -356,7 +379,9 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
                     <TextField
                         label="Código Postal"
                         name="zip"
-                        type="number"
+                        type="text"
+                        autoComplete="postal-code"
+                        slotProps={{ htmlInput: { inputMode: 'numeric' } }}
                         fullWidth
                         margin="dense"
                         value={formData.zip}
@@ -369,6 +394,7 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
                         label="Teléfono"
                         name="phone"
                         type="tel"
+                        autoComplete="tel"
                         fullWidth
                         margin="dense"
                         value={formData.phone}
@@ -382,6 +408,7 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
                         label="Correo electrónico"
                         name="email"
                         type="email"
+                        autoComplete="email"
                         fullWidth
                         margin="dense"
                         value={formData.email}
@@ -432,14 +459,14 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
                     <FormControl margin="normal">
                         <FormControl component="fieldset">
                             <Stack direction="row" alignItems="center" spacing={1} mb={1}>
-                                <FormLabel component="legend">Prioridad</FormLabel>
+                                <FormLabel id="priority-label" component="legend">Prioridad</FormLabel>
                                 <Tooltip
-                                    title="Baja: 3-5 días hábiles, Normal: 2-3 días hábiles, Alta: 1 día hábil"
+                                    title={PRIORITY_HELP}
                                     enterTouchDelay={0}
                                     leaveTouchDelay={3000} // Stays open briefly
                                     disableInteractive
                                 >
-                                    <IconButton aria-label="más información" size="small">
+                                    <IconButton aria-label={`más información: ${PRIORITY_HELP}`} size="small">
                                         <InfoOutlinedIcon fontSize="small" />
                                     </IconButton>
                                 </Tooltip>
@@ -447,6 +474,7 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
 
                             <RadioGroup
                                 row
+                                aria-labelledby="priority-label"
                                 name="priority"
                                 value={formData.priority}
                                 onChange={handleChange}
@@ -473,13 +501,17 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
                         multiline
                         rows={2}
                     />
-                    {total !== null && (
-                        <Typography variant="h6" mt={1}>Total: ${total.toFixed(2)}</Typography>
-                    )}
+                    {/* Read aloud when the quantity, type or priority changes it */}
+                    <Box role="status">
+                        {total !== null && (
+                            <Typography variant="h6" component="p" mt={1}>Total: ${total.toFixed(2)}</Typography>
+                        )}
+                    </Box>
                     {canPayOnline && (
                         <FormControl component="fieldset" fullWidth margin="dense">
-                            <FormLabel component="legend">Método de pago</FormLabel>
+                            <FormLabel id="payment-label" component="legend">Método de pago</FormLabel>
                             <RadioGroup
+                                aria-labelledby="payment-label"
                                 name="paymentMethod"
                                 value={paymentMethod}
                                 onChange={(e) => setPaymentMethod(e.target.value)}
@@ -506,6 +538,7 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
                         />
                     )}
                     {submitError && <Alert severity="error" sx={{ mt: 1 }}>{submitError}</Alert>}
+                    <Box role="status" sx={visuallyHidden}>{submitting && 'Enviando la orden'}</Box>
                     <Box mt={2} display="flex" justifyContent="space-between">
                         <Button onClick={handleCancel}>Cancelar</Button>
                         <Button variant="contained" onClick={handleSubmit} disabled={submitting}>

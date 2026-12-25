@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { usePageTitle } from '../utils/usePageTitle';
 import { useAuth } from '../context/AuthContext';
 import {
     Card,
@@ -14,6 +15,7 @@ import ProductFormActions from '../components/ProductFormActions';
 
 const ProductAdmin = () => {
     const { auth } = useAuth();
+    usePageTitle('Administración de productos');
 
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -154,14 +156,14 @@ const ProductAdmin = () => {
         );
     }
 
-    if (loading) return <CircularProgress />;
+    if (loading) return <CircularProgress aria-label="Cargando los productos" />;
 
     return (
         <Grid container justifyContent="center" sx={{ mt: 3 }}>
             <Grid item xs={12} md={6}>
                 <Card>
                     <CardContent>
-                        <Typography variant="h5" gutterBottom>
+                        <Typography variant="h5" component="h1" gutterBottom>
                             Administración de productos
                         </Typography>
 

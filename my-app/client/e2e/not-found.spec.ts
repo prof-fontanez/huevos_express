@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 test('an unknown address explains itself and leads home', async ({ page }) => {
   await page.goto('/no-existe');
   await expect(page.getByRole('heading', { name: 'Página no encontrada' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Producto' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Producto' })).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
 
   await page.getByRole('link', { name: 'Volver al inicio' }).click();
@@ -20,5 +20,5 @@ test('an unknown address explains itself and leads home', async ({ page }) => {
 test('the old calendar address still works', async ({ page }) => {
   await page.goto('/activities');
   await expect(page).toHaveURL('/calendar');
-  await expect(page.getByRole('tab', { name: 'Calendario' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('link', { name: 'Calendario' })).toHaveAttribute('aria-current', 'page');
 });

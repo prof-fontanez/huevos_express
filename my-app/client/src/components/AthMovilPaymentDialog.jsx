@@ -98,9 +98,9 @@ const AthMovilPaymentDialog = ({ payment, onCompleted, onClose }) => {
     };
 
     return (
-        <Dialog open aria-labelledby="ath-movil-title">
+        <Dialog open aria-labelledby="ath-movil-title" aria-describedby="ath-movil-steps">
             <DialogTitle id="ath-movil-title">Pago con ATH Móvil</DialogTitle>
-            <DialogContent>
+            <DialogContent id="ath-movil-steps">
                 {waiting ? (
                     <Stack spacing={2} alignItems="center" textAlign="center">
                         <CircularProgress aria-label="Esperando el pago" />

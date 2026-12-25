@@ -9,9 +9,11 @@ import OrderForm from '../components/OrderForm';
 import GoogleMapsWidget from '../components/GoogleMapsWidget';
 import ProductBox from '../components/ProductBox';
 import { useBusiness } from '../context/BusinessContext';
+import { usePageTitle } from '../utils/usePageTitle';
 
 const Product = () => {
     const { error } = useBusiness();
+    usePageTitle('Productos');
 
     return (
         <Box
@@ -21,16 +23,18 @@ const Product = () => {
                 flexDirection: 'column',
                 alignItems: 'center',
                 px: { xs: 2, md: 4 },
-                py: 4,
+                pb: 4,
                 gap: 6,
             }}
         >
+            <Typography variant="h4" component="h1">Productos</Typography>
+
             {/* Product Grid Section */}
             <ProductBox />
 
             {/* Order Form */}
             <Box sx={{ textAlign: 'center', mt: 1 }}>
-                <Typography variant="h6">Órdenes de entrega</Typography>
+                <Typography variant="h6" component="h2">Órdenes de entrega</Typography>
                 <OrderForm />
             </Box>
 

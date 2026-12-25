@@ -21,15 +21,15 @@ test('only the product page asks Google, once per visit', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('contentinfo')).toContainText('Carretera 867 Km. 4.2, Ingenio');
   await expect(page.getByRole('contentinfo')).toContainText('Toa Baja, Puerto Rico 00949');
-  await page.getByRole('tab', { name: 'Calendario' }).click();
+  await page.getByRole('link', { name: 'Calendario' }).click();
   await expect(page.getByText('No hay actividades programadas')).toBeVisible();
   expect(calls).toBe(0);
 
-  await page.getByRole('tab', { name: 'Producto' }).click();
+  await page.getByRole('link', { name: 'Producto' }).click();
   await expect(page.getByText('4:00 PM–6:00 PM')).toBeVisible();
   const afterFirstView = calls; // React repeats effects in development
-  await page.getByRole('tab', { name: 'Inicio' }).click();
-  await page.getByRole('tab', { name: 'Producto' }).click();
+  await page.getByRole('link', { name: 'Inicio' }).click();
+  await page.getByRole('link', { name: 'Producto' }).click();
   await expect(page.getByText('4:00 PM–6:00 PM')).toBeVisible();
   expect(calls).toBe(afterFirstView);
 });

@@ -8,7 +8,7 @@ function BusinessHours() {
 
   return (
     <div>
-      <Typography variant="h6">Horario</Typography>
+      <Typography variant="h6" component="h2">Horario</Typography>
 
       {businessHours.map((item, index) => (
         <div key={index}>

@@ -5,8 +5,10 @@ import dayjs from 'dayjs';
 import { API_BASE_URL } from '../config';
 import { PR_TIMEZONE, parseEventDateTime } from '../utils/eventUtils';
 import YearSection from '../components/YearSection';
+import { usePageTitle } from '../utils/usePageTitle';
 
 const Activities = () => {
+    usePageTitle('Calendario');
     const [groupedEvents, setGroupedEvents] = useState({});
     const [loading, setLoading] = useState(true);
 
@@ -56,38 +58,34 @@ const Activities = () => {
         fetchEvents();
     }, []);
 
-    if (loading) {
-        return (
-            <Box display="flex" justifyContent="center" py={4}>
-                <CircularProgress size={24} />
-            </Box>
-        );
-    }
-
     const hasEvents = Object.keys(groupedEvents).length > 0;
 
-    if (!hasEvents) {
-        return (
-            <Box py={4} textAlign="center">
-                <Typography variant="h6" color="text.secondary">
-                    No hay actividades programadas en este momento.
-                </Typography>
-            </Box>
-        );
-    }
-
+    // The title is always there, so screen readers keep their place while it loads
     return (
         <Box
             sx={{
-                minHeight: 'calc(78vh - 126px)',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'stretch',
-                px: { xs: 1, sm: 2, md: 4 },
-                py: 4,
+                px: hasEvents ? { xs: 1, sm: 2, md: 4 } : 0,
+                pb: 4,
                 gap: 6,
             }}
         >
+            <Typography variant="h4" component="h1" textAlign="center">Calendario</Typography>
+
+            {!hasEvents && (
+                <Box role="status" textAlign="center">
+                    {loading ? (
+                        <CircularProgress size={24} aria-label="Cargando las actividades" />
+                    ) : (
+                        <Typography variant="h6" component="p" color="text.secondary">
+                            No hay actividades programadas en este momento.
+                        </Typography>
+                    )}
+                </Box>
+            )}
+
             {Object.entries(groupedEvents).map(([year, months]) => (
                 <YearSection key={year} year={year} months={months} />
             ))}

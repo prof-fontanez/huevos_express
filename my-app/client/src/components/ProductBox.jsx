@@ -19,6 +19,7 @@ import ArrowForwardIosIcon from '@mui/icons-material/ArrowForwardIos';
 import PauseIcon from '@mui/icons-material/Pause';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import { API_BASE_URL, IS_DEV } from '../config';
+import { useReducedMotion } from '../utils/useReducedMotion';
 
 const mockProducts = [
     {
@@ -63,7 +64,8 @@ const ProductBox = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
     const [currentIndex, setCurrentIndex] = useState(0);
-    const [paused, setPaused] = useState(false);
+    const [paused, setPaused] = useState(useReducedMotion());
+    const [focused, setFocused] = useState(false); // with the keyboard
     const [visible, setVisible] = useState(true);
 
     const fetchProducts = async () => {
@@ -108,10 +110,10 @@ const ProductBox = () => {
     }, [currentIndex, maxIndex, goTo]);
 
     useEffect(() => {
-        if (paused || products.length === 0 || products.length <= visibleCount) return;
+        if (paused || focused || products.length === 0 || products.length <= visibleCount) return;
         const interval = setInterval(handleNext, CAROUSEL_DURATION);
         return () => clearInterval(interval);
-    }, [paused, handleNext, products.length, visibleCount]);
+    }, [paused, focused, handleNext, products.length, visibleCount]);
 
     if (loading) {
         return (
@@ -167,7 +169,13 @@ const ProductBox = () => {
     const visibleProducts = products.slice(currentIndex, currentIndex + visibleCount);
 
     return (
-        <Box sx={{ width: '100%' }}>
+        <Box
+            role="group"
+            aria-label="Productos"
+            onFocus={(e) => setFocused(e.target.matches(':focus-visible'))}
+            onBlur={() => setFocused(false)}
+            sx={{ width: '100%' }}
+        >
 
             {/* Carousel controls - only show if there are more products than visible */}
             {products.length > visibleCount && (
@@ -175,7 +183,7 @@ const ProductBox = () => {
                     <IconButton aria-label="producto anterior" onClick={handlePrev}>
                         <ArrowBackIosNewIcon />
                     </IconButton>
-                    <IconButton aria-label={paused ? "reanudar" : "pausar"} onClick={() => setPaused((p) => !p)}>
+                    <IconButton aria-label={paused ? "reanudar los productos" : "pausar los productos"} onClick={() => setPaused((p) => !p)}>
                         {paused ? <PlayArrowIcon /> : <PauseIcon />}
                     </IconButton>
                     <IconButton aria-label="producto siguiente" onClick={handleNext}>
@@ -193,6 +201,7 @@ const ProductBox = () => {
 
             {/* Cards */}
             <Box
+                aria-live={paused || focused ? 'polite' : 'off'}
                 sx={{
                     opacity: visible ? 1 : 0,
                     transition: 'opacity 300ms ease-in-out',
@@ -219,7 +228,7 @@ const ProductBox = () => {
                         <CardMedia
                             component="img"
                             image={product.image_url}
-                            alt={product.title}
+                            alt=""
                             sx={{
                                 maxHeight: 160,
                                 width: 'auto',
@@ -239,14 +248,14 @@ const ProductBox = () => {
                                 p: 0,
                             }}
                         >
-                            <Typography variant="h6">{product.title}</Typography>
+                            <Typography variant="h6" component="h2">{product.title}</Typography>
                             {product.price && (
-                                <Typography variant="h6" color="primary" sx={{ mt: 'auto' }}>
+                                <Typography variant="h6" component="p" color="text.primary" sx={{ mt: 'auto' }}>
                                     {product.price}
                                 </Typography>
                             )}
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                <Typography variant="body2" color="text.secondary">
+                                <Typography variant="body2" color="text.primary">
                                     {product.description}
                                 </Typography>
                                 {(product.has_tooltip && product.tooltip_msg) ? (
@@ -267,7 +276,7 @@ const ProductBox = () => {
                                             },
                                         }}
                                     >
-                                        <IconButton aria-label="más información" size="small">
+                                        <IconButton aria-label={`más información: ${product.tooltip_msg}`} size="small">
                                             <InfoOutlinedIcon fontSize="small" />
                                         </IconButton>
                                     </Tooltip>

@@ -28,21 +28,21 @@ async function fillSome(page: Page) {
   await open(page);
   await nombre(page).fill('Ana');
   await page.getByLabel('Pueblo').fill('Cidra');
-  await page.getByLabel('Alta').check();
+  await page.getByRole('radio', { name: 'Alta' }).check();
   await athPhone(page).fill('7871234567');
 }
 
 async function expectKept(page: Page) {
   await expect(nombre(page)).toHaveValue('Ana');
   await expect(page.getByLabel('Pueblo')).toHaveValue('Cidra');
-  await expect(page.getByLabel('Alta')).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Alta' })).toBeChecked();
   await expect(athPhone(page)).toHaveValue('7871234567');
 }
 
 async function expectEmpty(page: Page) {
   await expect(nombre(page)).toHaveValue('');
   await expect(page.getByLabel('Pueblo')).toHaveValue('');
-  await expect(page.getByLabel('Normal')).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Normal' })).toBeChecked();
   await expect(athPhone(page)).toHaveValue('');
 }
 
@@ -62,7 +62,7 @@ for (const [how, close] of [
 test('the order is still there on another page', async ({ page }) => {
   await fillSome(page);
   await clickOutside(page);
-  await page.getByRole('tab', { name: 'Inicio' }).click();
+  await page.getByRole('link', { name: 'Inicio' }).click();
   await open(page);
   await expectKept(page);
 });

@@ -9,6 +9,7 @@
     "@fontsource/roboto": "^5.2.5",
     "@mui/icons-material": "^7.0.2",
     "@mui/material": "^7.0.2",
+    "@mui/utils": "^7.3.11",
     "@react-google-maps/api": "^2.20.8",
     "axios": "^1.15.0",
     "dayjs": "^1.11.13",
@@ -39,6 +40,7 @@
     ]
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.63.0",
     "@types/node": "^26.6.12",

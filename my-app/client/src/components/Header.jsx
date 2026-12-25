@@ -28,7 +28,8 @@ const LoginDialog = ({ open, onClose }) => {
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
 
-    const handleSubmit = async () => {
+    const handleSubmit = async (e) => {
+        e.preventDefault();
         setError('');
         try {
             const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
@@ -52,30 +53,34 @@ const LoginDialog = ({ open, onClose }) => {
 
     return (
         <Dialog open={open} onClose={onClose}>
-            <DialogTitle>Iniciar sesión</DialogTitle>
-            <DialogContent>
-                {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-                <TextField
-                    autoFocus
-                    margin="dense"
-                    label="Usuario"
-                    fullWidth
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                />
-                <TextField
-                    margin="dense"
-                    label="Contraseña"
-                    type="password"
-                    fullWidth
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                />
-            </DialogContent>
-            <DialogActions>
-                <Button onClick={onClose}>Cancelar</Button>
-                <Button variant="contained" onClick={handleSubmit}>Iniciar sesión</Button>
-            </DialogActions>
+            <form onSubmit={handleSubmit} noValidate>
+                <DialogTitle>Iniciar sesión</DialogTitle>
+                <DialogContent>
+                    {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+                    <TextField
+                        autoFocus
+                        margin="dense"
+                        label="Usuario"
+                        autoComplete="username"
+                        fullWidth
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                    />
+                    <TextField
+                        margin="dense"
+                        label="Contraseña"
+                        autoComplete="current-password"
+                        type="password"
+                        fullWidth
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                    />
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={onClose}>Cancelar</Button>
+                    <Button variant="contained" type="submit">Iniciar sesión</Button>
+                </DialogActions>
+            </form>
         </Dialog>
     );
 };
@@ -92,7 +97,7 @@ const Header = () => {
                         <Box
                             component="img"
                             src="/logo3.png"
-                            alt="Logo de Huevos Express"
+                            alt=""
                             sx={{
                                 height: 32,
                                 width: 32,
@@ -101,6 +106,7 @@ const Header = () => {
                         />
                         <Typography
                             variant="h6"
+                            component="p"
                             sx={{
                                 fontSize: {
                                     xs: '1rem',
@@ -129,7 +135,7 @@ const Header = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
                         {auth.token ? (
                             <>
-                                <Typography sx={{ whiteSpace: 'nowrap', display: { xs: 'none', sm: 'block' } }}>
+                                <Typography sx={{ whiteSpace: 'nowrap', color: 'inherit', display: { xs: 'none', sm: 'block' } }}>
                                     Hola, {auth.username}
                                 </Typography>
                                 <Button color="inherit" onClick={logout}>

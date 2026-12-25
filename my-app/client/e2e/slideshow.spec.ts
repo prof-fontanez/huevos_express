@@ -7,8 +7,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const [path, title, first, total, seconds] of [
-  ['/history', 'Mi Historia', 'Foto 1 de Mi Historia', 10, 5],
-  ['/heroes', 'Mis Héroes', 'Aida, Javier, y Joel', 10, 3],
+  ['/history', 'Mi Historia', /^Un paramédico con uniforme/, 10, 5],
+  ['/heroes', 'Mis Héroes', /^Una mujer y dos hombres con gorra/, 10, 3],
 ] as const) {
   test(`${title} moves on every ${seconds} seconds, and pauses under the mouse`, async ({ page }) => {
     await page.goto(path);

@@ -11,6 +11,7 @@ import {
 import ArrowBackIosNewIcon from '@mui/icons-material/ArrowBackIosNew';
 import ArrowForwardIosIcon from '@mui/icons-material/ArrowForwardIos';
 import RateReviewIcon from '@mui/icons-material/RateReview';
+import NewWindowNote from './NewWindowNote';
 
 const LEAVE_REVIEW_URL = `https://search.google.com/local/writereview?placeid=${import.meta.env.VITE_PLACE_ID}`;
 const FADE_DURATION = 300;
@@ -52,7 +53,7 @@ const EmbeddedReviews = () => {
                 gap: 2,
             }}
         >
-            <Typography variant="h6">Reseñas</Typography>
+            <Typography variant="h6" component="h2">Reseñas</Typography>
 
             {/* Overall rating summary */}
             <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5 }}>
@@ -87,6 +88,8 @@ const EmbeddedReviews = () => {
 
                 {/* Review card — takes all remaining space between counter and controls */}
                 <Box
+                    aria-live="polite"
+                    aria-atomic="true"
                     sx={{
                         opacity: visible ? 1 : 0,
                         transition: `opacity ${FADE_DURATION}ms ease-in-out`,
@@ -101,7 +104,7 @@ const EmbeddedReviews = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
                         <Avatar
                             src={review.profile_photo_url}
-                            alt={review.author_name}
+                            alt=""
                             sx={{ width: 48, height: 48 }}
                         />
                         <Box>
@@ -114,7 +117,7 @@ const EmbeddedReviews = () => {
                             </Typography>
                             <Typography
                                 variant="caption"
-                                sx={{ color: 'primary.contrastText', opacity: 0.8 }}
+                                sx={{ color: 'primary.contrastText' }}
                             >
                                 {review.relative_time_description}
                             </Typography>
@@ -131,6 +134,9 @@ const EmbeddedReviews = () => {
 
                     {/* Review text — scrollable */}
                     <Box
+                        tabIndex={0} // a long review scrolls, also with the keyboard
+                        role="group"
+                        aria-label="Texto de la reseña"
                         sx={{
                             flex: 1,
                             overflowY: 'auto',
@@ -160,13 +166,12 @@ const EmbeddedReviews = () => {
             {/* Leave a review button */}
             <Button
                 variant="contained"
-                color="secondary"
                 startIcon={<RateReviewIcon />}
                 href={LEAVE_REVIEW_URL}
                 target="_blank"
                 rel="noopener noreferrer"
             >
-                Dejar una reseña en Google
+                Dejar una reseña en Google<NewWindowNote />
             </Button>
         </Box>
     );

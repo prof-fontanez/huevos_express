@@ -34,6 +34,24 @@ const theme = createTheme({
       main: '#F4C430', // Golden Yellow - accent
     },
   },
+  components: {
+    // Two rings, so that the focus shows on light and dark backgrounds
+    MuiButtonBase: {
+      styleOverrides: {
+        root: {
+          '&.Mui-focusVisible': { outline: '3px solid #3B2F2F', outlineOffset: -1, boxShadow: '0 0 0 5px #FFF8DC' },
+        },
+      },
+    },
+    MuiDialog: {
+      styleOverrides: {
+        paper: ({ theme }) => ({
+          // The main brown is hard to read on the tan background
+          '& .MuiButton-text, & .MuiInputLabel-root.Mui-focused': { color: theme.palette.text.primary },
+        }),
+      },
+    },
+  },
   typography: {
     fontFamily: 'Roboto, Arial, sans-serif',
     h1: {

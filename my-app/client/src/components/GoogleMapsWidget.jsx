@@ -13,7 +13,8 @@ const GoogleMapsWidget = () => {
 
     const { isLoaded, loadError } = useLoadScript({
         googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-        libraries
+        libraries,
+        language: 'es',
     });
 
     const { coordinates, loading } = useBusiness();

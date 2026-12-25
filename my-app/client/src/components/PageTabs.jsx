@@ -31,7 +31,7 @@ const PageTabs = () => {
             onChange={handleChange}
             variant="scrollable"
             scrollButtons="auto"
-            aria-label="Main navigation tabs"
+            aria-label="Navegación principal"
         >
             {pages.map((page, index) => (
                 <Tab key={index} label={page.label} />

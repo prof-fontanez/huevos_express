@@ -4,12 +4,12 @@ import FooterLinks from './FooterLinks';
 import ReactGA from "react-ga4";
 
 const socialMediaUrls = [
-    { url: 'https://www.instagram.com/huevosexpresspr?igsh=MXdhdG9udnh3MGt0ag%3D%3D&utm_source=qr', label: 'Instragram de Huevos Express PR' },
+    { url: 'https://www.instagram.com/huevosexpresspr?igsh=MXdhdG9udnh3MGt0ag%3D%3D&utm_source=qr', label: 'Instagram de Huevos Express PR' },
     { url: 'https://facebook.com/profile.php?id=61575267457929', label: 'Facebook de Huevos Express PR' },
 ];
 
 const friendsSocialMediaUrls = [
-    { url: 'https://www.instagram.com/el_spotdelcolombiano?igsh=MTV5NXNoazg5MzNvNQ==', label: 'Instragram del Spot del Colombiano' },
+    { url: 'https://www.instagram.com/el_spotdelcolombiano?igsh=MTV5NXNoazg5MzNvNQ==', label: 'Instagram del Spot del Colombiano' },
     { url: 'https://facebook.com/profile.php?id=100042098476419', label: 'Facebook del Spot del Colombiano' },
 ];
 

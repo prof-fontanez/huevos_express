@@ -152,7 +152,7 @@ const HistoryGallery = () => {
                     <Box
                         component="img"
                         src={section.imageUrl}
-                        alt={`Slide ${section.id}`}
+                        alt={`Foto ${section.id} de Mi Historia`}
                         loading="lazy"
                         sx={{
                             width: '100%',

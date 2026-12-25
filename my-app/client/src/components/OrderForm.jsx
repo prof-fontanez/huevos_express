@@ -202,7 +202,7 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
             await sendOrderEmail();
         } catch (error) {
             console.error('Email error:', error);
-            alert('Failed to send order. Please try again.');
+            alert('No se pudo enviar la orden. Intente de nuevo.');
             return;
         }
 

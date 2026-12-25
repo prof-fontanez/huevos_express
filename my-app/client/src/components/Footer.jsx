@@ -4,7 +4,6 @@ import SocialMedia from './SocialMedia';
 import WebmasterInfo from './WebmasterInfo';
 import CommercialLicense from './CommercialLicense';
 import BusinessAddress from './BusinessAddress';
-import dayjs from 'dayjs';
 
 const Footer = () => {
     const currentYear = new Date().getFullYear();
@@ -27,10 +26,6 @@ const Footer = () => {
             <Typography variant="body2" align="center" sx={{ p: 2, textAlign: 'center' }}>
                 © 2025 - {currentYear} Huevos Express PR. Derechos Reservados.
             </Typography>
-            <Typography variant="caption" textAlign="center" >
-                Última actualización: {dayjs().format('D [de] MMMM [de] YYYY[,] h:mm A')}
-            </Typography>
-
         </Box>
     );
 };

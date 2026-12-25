@@ -35,14 +35,6 @@ app.use(cors({
 }));
 app.use(express.json());
 
-app.get('/api/test-env', (req, res) => {
-  res.json({
-    NODE_ENV: process.env.NODE_ENV,
-    TELNYX_API_KEY: process.env.TELNYX_API_KEY ? '✅ loaded' : '❌ missing',
-    TELNYX_PHONE_NUMBER: process.env.TELNYX_PHONE_NUMBER ? '✅ loaded' : '❌ missing',
-  });
-});
-
 // ✅ Register routes
 app.use('/api/announcements', announcementsRouter);
 app.use('/api/events', eventsRouter);

@@ -4,7 +4,7 @@ import MonthSection from './MonthSection';
 const YearSection = ({ year, months }) => {
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <Typography variant="h4" sx={{ fontWeight: 700, mb: 1, px: 1 }}>
+            <Typography variant="h5" component="h2" sx={{ fontWeight: 700, mb: 1, px: 1 }}>
                 {year}
             </Typography>
             {Object.entries(months)

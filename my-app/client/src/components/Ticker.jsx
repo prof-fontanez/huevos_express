@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Box, Typography, CircularProgress } from '@mui/material';
+import { Box, IconButton } from '@mui/material';
+import PauseIcon from '@mui/icons-material/Pause';
+import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import { API_BASE_URL } from '../config';
+import { useReducedMotion } from '../utils/useReducedMotion';
 
 const Ticker = () => {
     const [announcements, setAnnouncements] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const reducedMotion = useReducedMotion();
+    const [paused, setPaused] = useState(reducedMotion);
 
     // Function to fetch announcements from the API
     const fetchAnnouncements = async () => {
@@ -15,8 +19,6 @@ const Ticker = () => {
         } catch (error) {
             console.error('Failed to fetch announcements:', error);
             setAnnouncements([]);
-        } finally {
-            setLoading(false);
         }
     };
 
@@ -31,45 +33,53 @@ const Ticker = () => {
         return () => clearInterval(intervalId);
     }, []);
 
-    if (loading) {
-        return (
-            <Box display="flex" justifyContent="center" py={2}>
-                <CircularProgress size={20} />
-            </Box>
-        );
-    }
-
     if (announcements.length === 0) return null;
 
     return (
         <Box
+            component="section"
+            aria-label="Anuncios"
             sx={{
                 width: '100%',
-                overflow: 'hidden',
-                whiteSpace: 'nowrap',
+                display: 'flex',
+                alignItems: 'center',
                 bgcolor: 'primary.main',
                 color: 'primary.contrastText',
-                py: 1,
-                px: 2,
+                px: 1,
             }}
         >
-            <Typography
-                component="div"
-                sx={{
-                    display: 'inline-block',
-                    animation: 'scroll-left 20s linear infinite',
-                    '@keyframes scroll-left': {
-                        '0%': { transform: 'translateX(100vw)' },
-                        '100%': { transform: 'translateX(-100%)' },
-                    },
-                }}
+            <IconButton
+                size="small"
+                color="inherit"
+                aria-label={paused ? 'mover los anuncios' : 'detener los anuncios'}
+                onClick={() => setPaused((prev) => !prev)}
             >
-                {announcements.map((msg, index) => (
-                    <span key={index} style={{ color: '#FFF8DC', marginRight: '2rem' }}>
-                        📢 {msg}
-                    </span>
-                ))}
-            </Typography>
+                {paused ? <PlayArrowIcon /> : <PauseIcon />}
+            </IconButton>
+            <Box sx={{ flex: 1, overflow: 'hidden', whiteSpace: paused ? 'normal' : 'nowrap', py: 1, px: 1 }}>
+                <Box
+                    component="ul"
+                    sx={{
+                        display: paused ? 'block' : 'inline-block',
+                        m: 0,
+                        p: 0,
+                        listStyle: 'none',
+                        typography: 'body1',
+                        color: 'inherit',
+                        animation: paused ? 'none' : 'scroll-left 20s linear infinite',
+                        '@keyframes scroll-left': {
+                            '0%': { transform: 'translateX(100vw)' },
+                            '100%': { transform: 'translateX(-100%)' },
+                        },
+                    }}
+                >
+                    {announcements.map((msg, index) => (
+                        <Box key={index} component="li" sx={{ display: 'inline', mr: 4 }}>
+                            <span aria-hidden="true">📢</span> {msg}
+                        </Box>
+                    ))}
+                </Box>
+            </Box>
         </Box>
     );
 };

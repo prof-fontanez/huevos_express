@@ -28,7 +28,7 @@ test('logging in, the admin page and logging out are in Spanish', async ({ page 
   await dialog.getByRole('button', { name: 'Iniciar sesión' }).click();
 
   await expect(page.getByText('Hola, ana')).toBeVisible();
-  await page.getByRole('tab', { name: 'Admin' }).click();
+  await page.getByRole('link', { name: 'Admin' }).click();
   await expect(page.getByText('Administración de productos')).toBeVisible();
   await expect(page.getByLabel('Precio')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Crear producto' })).toBeVisible();

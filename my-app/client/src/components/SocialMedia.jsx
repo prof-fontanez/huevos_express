@@ -26,6 +26,7 @@ const renderSocialIcons = (list) =>
             key={index}
             url={item.url}
             title={item.label}
+            aria-label={item.label}
             bgColor="#A0522D"
             fgColor="#FFF8DC"
             style={{ height: 40, width: 40 }}

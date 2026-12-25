@@ -1,4 +1,6 @@
 import { Box, Typography, Button } from '@mui/material';
+import { visuallyHidden } from '@mui/utils';
+import NewWindowNote from './NewWindowNote';
 import { PR_TIMEZONE } from '../utils/eventUtils';
 
 const EventCard = ({ event }) => {
@@ -25,6 +27,7 @@ const EventCard = ({ event }) => {
 
     return (
         <Box
+            component="li"
             sx={{
                 width: 'calc(100vw - 64px)',
                 maxWidth: '1200px',
@@ -38,8 +41,9 @@ const EventCard = ({ event }) => {
                 backgroundColor: 'background.paper',
             }}
         >
-            {/* Fried Egg */}
+            {/* Fried Egg. The date is written out below, larger and for screen readers */}
             <Box
+                aria-hidden="true"
                 sx={{
                     width: 130,
                     height: 130,
@@ -89,10 +93,13 @@ const EventCard = ({ event }) => {
             {/* Description + Calendar Button */}
             <Box sx={{ flex: 1, pr: 3 }}>
                 {event.activity && (
-                    <Typography variant="body1" sx={{ fontWeight: 700, mb: 0.5 }}>
+                    <Typography variant="body1" component="h4" sx={{ fontWeight: 700, mb: 0.5 }}>
                         {event.activity}
                     </Typography>
                 )}
+                <Typography variant="body2">
+                    {startDateTime.format('dddd, D [de] MMMM')}, {displayTime}
+                </Typography>
                 <Typography variant="body2" sx={{ mb: 1 }}>
                     {event.location}
                 </Typography>
@@ -102,8 +109,11 @@ const EventCard = ({ event }) => {
                     href={calendarUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    sx={{ color: 'text.primary', borderColor: 'text.primary' }}
                 >
                     Agregar a Google Calendar
+                    <Box component="span" sx={visuallyHidden}>: {event.activity || event.location}</Box>
+                    <NewWindowNote />
                 </Button>
             </Box>
         </Box>

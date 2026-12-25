@@ -1,7 +1,10 @@
 import { Box } from "@mui/material";
-import HistoryGallery from "../components/HistoryGallery"
+import HistoryGallery from "../components/HistoryGallery";
+import { usePageTitle } from '../utils/usePageTitle';
 
 const MyHistory = () => {
+    usePageTitle('Mi Historia');
+
     return (
         <Box
             sx={{

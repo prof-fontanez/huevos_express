@@ -137,7 +137,14 @@ Any other address shows "Página no encontrada".
 - Events can repeat (DAILY, WEEKLY, MONTHLY) and can be added to Google Calendar
 
 ### Slideshows
-- Mi Historia and Mis Héroes pause on hover or touch, and resume with the time that was left
+- Mi Historia and Mis Héroes have buttons to pause and change the photo. They also pause on hover, touch or keyboard focus, and resume with the time that was left
+
+### Accessibility
+- Every page has one main heading and its own title. Changing pages moves the focus to that heading
+- Slideshows and announcements can be paused, and start paused for visitors who ask their device for less movement
+- Text on the tan cards and dialogs uses the dark brown of the palette, because the main brown is hard to read there
+- Each photo has a description (`alt`). Update it when changing a photo
+- `client/e2e/screen-reader.spec.ts` checks all of this, and looks for problems with axe
 
 ### SEO
 - Open Graph and Twitter meta tags

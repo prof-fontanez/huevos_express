@@ -19,13 +19,15 @@ ufw allow from <range> to any port 3306 proto tcp
 
 ### Setup
 
-1. On your own computer, create the keys: `age-keygen -o huevos-backup-key.txt`. Save the whole file in a password manager. The line that starts with `age1` is the public key.
+1. On your own computer, create the keys: `age-keygen -o huevos-backup-key.txt`. Save the whole file in a password manager. The public key is the text after `# public key:`. Never share the line that starts with `AGE-SECRET-KEY`.
 2. On the server, install the tools and the script:
    ```bash
-   apt install -y age rclone
+   apt install -y rclone
+   curl -fsSL "https://dl.filippo.io/age/latest?for=linux/amd64" | tar xz -C /usr/local/bin --strip-components=1 age/age age/age-keygen
    curl -fsSL https://raw.githubusercontent.com/prof-fontanez/huevos_express/main/ops/backup-database.sh -o /usr/local/bin/backup-huevos-express
    chmod +x /usr/local/bin/backup-huevos-express
    ```
+   `age` comes from its author because the version in Ubuntu 24.04 (1.1) does not accept the keys that start with `age1pq1`.
 3. Run `rclone config` and create a remote called `drive`, of type `drive`, with your own client ID and secret and the scope `drive.file`. To sign in from your computer's browser, first connect with `ssh -L 53682:localhost:53682 root@<server>`.
 4. Create `/etc/huevos-backup.conf`, and protect it with `chmod 600`:
    ```bash

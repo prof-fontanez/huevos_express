@@ -1,10 +1,8 @@
 import { Box, Link, Stack, Typography } from "@mui/material";
 import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined';
-import { useBusiness } from '../context/BusinessContext';
+import { BUSINESS } from '../config';
 
 const BusinessAddress = () => {
-
-    const { businessName, businessAddress, loading, error } = useBusiness();
 
     return (
         <Box sx={{ mb: 4 }}>
@@ -14,30 +12,10 @@ const BusinessAddress = () => {
                 justifyContent="center"
             >
                 <Stack alignItems="center">
-                    <Typography variant="body2" fontWeight={'bold'}>{businessName}</Typography>
-                    {businessAddress && (() => {
-                        const parts = businessAddress.split(', ');
-                        if (parts.length < 4) return <Typography variant="body2">{businessAddress}</Typography>;
-
-                        const townAndZip = parts[2]; // "Toa Baja 00949"
-                        const lastPart = parts[3];   // "Puerto Rico"
-
-                        // Use regex or split intelligently
-                        const zipMatch = townAndZip.match(/(.+)\s(\d{5})/);
-                        const town = zipMatch?.[1] || '';
-                        const zip = zipMatch?.[2] || '';
-
-                        return (
-                            <>
-                                <Typography variant="body2">
-                                    {parts[0]}, {parts[1]}
-                                </Typography>
-                                <Typography variant="body2">
-                                    {town}, {lastPart} {zip}
-                                </Typography>
-                            </>
-                        );
-                    })()}
+                    <Typography variant="body2" fontWeight={'bold'}>{BUSINESS.name}</Typography>
+                    {BUSINESS.address.map((line) => (
+                        <Typography key={line} variant="body2">{line}</Typography>
+                    ))}
                     <Stack
                         direction={{ xs: 'row' }}
                         spacing={{ xs: 1, sm: 3 }}

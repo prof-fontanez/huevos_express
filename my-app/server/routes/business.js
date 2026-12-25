@@ -1,5 +1,6 @@
 import express from 'express';
 import axios from 'axios';
+import { rateLimit } from 'express-rate-limit';
 
 const router = express.Router();
 
@@ -23,7 +24,17 @@ const convertTo12h = (timeStr) => {
   });
 };
 
-router.get('/', async (req, res) => {
+// Each request is a paid call to Google Places, whose policies do not allow
+// saving the reviews, address or other content to reuse it.
+const placesLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests' },
+});
+
+router.get('/', placesLimiter, async (req, res) => {
   const PLACE_ID = process.env.PLACE_ID;
   const API_KEY = process.env.GOOGLE_API_KEY;
 

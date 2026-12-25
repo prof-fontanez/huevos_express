@@ -1,11 +1,10 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { API_BASE_URL } from '../config';
 
 const BusinessContext = createContext(null);
 
 export const BusinessProvider = ({ children }) => {
-    const [businessName, setBusinessName] = useState('');
-    const [businessAddress, setBusinessAddress] = useState('');
+    const [requested, setRequested] = useState(false);
     const [businessHours, setBusinessHours] = useState([]);
     const [coordinates, setCoordinates] = useState(null);
     const [reviews, setReviews] = useState([]);
@@ -14,12 +13,15 @@ export const BusinessProvider = ({ children }) => {
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(true);
 
+    const request = useCallback(() => setRequested(true), []);
+
+    // Each call costs money, so it waits until a component needs the data, and
+    // then runs once per visit.
     useEffect(() => {
+        if (!requested) return;
         fetch(`${API_BASE_URL}/business`)
-            .then((response) => response.json())
+            .then((response) => (response.ok ? response.json() : Promise.reject(new Error(response.status))))
             .then((data) => {
-                if (data.businessName) setBusinessName(data.businessName);
-                if (data.businessAddress) setBusinessAddress(data.businessAddress);
                 if (data.businessHours) setBusinessHours(data.businessHours);
                 if (data.coordinates) setCoordinates(data.coordinates);
                 if (data.reviews) setReviews(data.reviews);
@@ -31,23 +33,26 @@ export const BusinessProvider = ({ children }) => {
                 setError('Failed to fetch data from business route');
             })
             .finally(() => setLoading(false));
-    }, []);
+    }, [requested]);
 
     return (
         <BusinessContext.Provider value={{
             businessHours,
-            businessName,
-            businessAddress,
             coordinates,
             reviews,
             rating,
             totalReviews,
             error,
-            loading
+            loading,
+            request
         }}>
             {children}
         </BusinessContext.Provider>
     );
 };
 
-export const useBusiness = () => useContext(BusinessContext);
+export const useBusiness = () => {
+    const { request, ...business } = useContext(BusinessContext);
+    useEffect(request, [request]);
+    return business;
+};

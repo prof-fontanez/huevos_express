@@ -52,7 +52,7 @@ Environment files are in `.gitignore`. In production, the variables are set in V
 | `ENCRYPTION_KEY` | Decrypts `DB_PASSWORD` |
 | `DB_SSL_CA` | Certificate (PEM) of the authority that signed the MySQL server's own. Without it, the server's identity is not verified |
 | `JWT_SECRET` | Signs admin sessions |
-| `GOOGLE_API_KEY`, `PLACE_ID` | Business hours, address and reviews |
+| `GOOGLE_API_KEY`, `PLACE_ID` | Business hours, map location and reviews |
 | `GOOGLE_CREDENTIALS_JSON` | Google Sheets |
 | `ATHM_PUBLIC_TOKEN` | ATH Móvil. Without it, the form only offers pay on delivery |
 | `EMAILJS_PRIVATE_KEY` | Emails for orders paid with ATH Móvil |
@@ -120,11 +120,13 @@ Any other address shows "Página no encontrada".
 - Setup: run `server/migrations/001_ath_movil.sql`, then add `ATHM_PUBLIC_TOKEN` and `EMAILJS_PRIVATE_KEY` to the server environment
 
 ### Business Information
-- `BusinessContext` makes one API call and shares it with the hours, address, map and reviews
+- Hours, map and reviews come from Google Places, which charges per call. `BusinessContext` asks for them once per visit, and only if the visitor opens the product page
+- They are not saved on the server, because Google's policies do not allow it
+- The name and address in the footer are in `client/src/config.js`
 - Google Reviews with the overall rating, number of reviews and a link to leave one
 
 ### Events and Announcements
-- Both are managed in Google Sheets
+- Both are managed in Google Sheets, which the server reads once a minute at most. A change can take about two minutes to show
 - Events can repeat (DAILY, WEEKLY, MONTHLY) and can be added to Google Calendar
 
 ### Slideshows
@@ -155,7 +157,7 @@ The footer shows the date of the last commit in the deployed build. Price change
 ## Security Notes
 
 - Admin routes need a signed session, and passwords are hashed with bcrypt
-- Logins, payments, product changes and order texts have rate limits
+- Logins, payments, product changes, order texts and Google Places calls have rate limits
 - The database password is encrypted with AES-256-CBC
 - No payment card data is stored or processed by this app: payments happen in the ATH Móvil app
 

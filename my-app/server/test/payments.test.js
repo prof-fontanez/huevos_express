@@ -258,7 +258,7 @@ test('an uncertain charge ends in review, never a second charge', async () => {
     await waitFor(body.id, 'REVIEW');
     assert.equal(calls('authorization').length, 1);
     assert.match(sms.mock.calls[0].arguments[0], /Verifica en ATH Business/);
-    assert.match((await waitForEmail()).template_params.message, /SIN CONFIRMAR/);
+    assert.match((await waitForEmail()).template_params.message, /PENDIENTE DE CONFIRMAR/);
 });
 
 test('a cancelled payment is never charged', async () => {

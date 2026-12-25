@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { createTheme, ThemeProvider } from '@mui/material';
+import { esES } from '@mui/material/locale';
 import './index.css';
 import App from './App';
 import { AuthProvider } from './context/AuthContext';
@@ -43,7 +44,7 @@ const theme = createTheme({
       color: '#3B2F2F',
     },
   },
-});
+}, esES); // Spanish labels for screen readers, such as the star ratings
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(

@@ -15,6 +15,13 @@ import {
 import { useAuth } from '../context/AuthContext'; // Adjust path if needed
 import { API_BASE_URL } from '../config';
 
+// The server answers in English, so the wording for visitors is here
+const LOGIN_ERRORS = {
+    400: 'Escriba el usuario y la contraseña.',
+    401: 'Usuario o contraseña incorrectos.',
+    429: 'Demasiados intentos. Espere unos minutos e intente de nuevo.',
+};
+
 const LoginDialog = ({ open, onClose }) => {
     const { login } = useAuth();
     const [username, setUsername] = useState('');
@@ -36,29 +43,29 @@ const LoginDialog = ({ open, onClose }) => {
                 setPassword('');
                 onClose();
             } else {
-                setError(data.message || 'Login failed');
+                setError(LOGIN_ERRORS[res.status] ?? 'No se pudo iniciar sesión. Intente de nuevo.');
             }
         } catch {
-            setError('Network or server error');
+            setError('Error de conexión. Intente de nuevo.');
         }
     };
 
     return (
         <Dialog open={open} onClose={onClose}>
-            <DialogTitle>Login</DialogTitle>
+            <DialogTitle>Iniciar sesión</DialogTitle>
             <DialogContent>
                 {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
                 <TextField
                     autoFocus
                     margin="dense"
-                    label="Username"
+                    label="Usuario"
                     fullWidth
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                 />
                 <TextField
                     margin="dense"
-                    label="Password"
+                    label="Contraseña"
                     type="password"
                     fullWidth
                     value={password}
@@ -66,8 +73,8 @@ const LoginDialog = ({ open, onClose }) => {
                 />
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose}>Cancel</Button>
-                <Button variant="contained" onClick={handleSubmit}>Login</Button>
+                <Button onClick={onClose}>Cancelar</Button>
+                <Button variant="contained" onClick={handleSubmit}>Iniciar sesión</Button>
             </DialogActions>
         </Dialog>
     );
@@ -81,11 +88,11 @@ const Header = () => {
         <>
             <AppBar position="static" color="primary">
                 <Toolbar sx={{ justifyContent: 'space-between', py: 1 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
                         <Box
                             component="img"
                             src="/logo3.png"
-                            alt="Huevos Express Logo"
+                            alt="Logo de Huevos Express"
                             sx={{
                                 height: 32,
                                 width: 32,
@@ -110,7 +117,7 @@ const Header = () => {
                         <Box
                             component="img"
                             src="/pr_flag.png"
-                            alt="Puerto Rican flag"
+                            alt="Bandera de Puerto Rico"
                             sx={{
                                 height: 32,
                                 width: 32,
@@ -119,19 +126,19 @@ const Header = () => {
                     </Box>
 
                     {/* Login Button or Logout + Username */}
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
                         {auth.token ? (
                             <>
-                                <Typography sx={{ whiteSpace: 'nowrap' }}>
-                                    Hello, {auth.username}
+                                <Typography sx={{ whiteSpace: 'nowrap', display: { xs: 'none', sm: 'block' } }}>
+                                    Hola, {auth.username}
                                 </Typography>
                                 <Button color="inherit" onClick={logout}>
-                                    Logout
+                                    Cerrar sesión
                                 </Button>
                             </>
                         ) : (
                             <Button color="inherit" onClick={() => setLoginOpen(true)}>
-                                Login
+                                Iniciar sesión
                             </Button>
                         )}
 

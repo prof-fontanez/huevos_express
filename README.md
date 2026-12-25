@@ -1,157 +1,170 @@
-# Huevos Express PR — Client
+# Huevos Express PR
 
-React frontend for Huevos Express PR, a local egg delivery business in Toa Baja, Puerto Rico.
+Website for Huevos Express PR, a local egg delivery business in Toa Baja, Puerto Rico: [www.huevosexpresspr.com](https://www.huevosexpresspr.com). Customers can see prices, order for a home or a business, and pay with ATH Móvil or on delivery. The site, including the admin page, is in Spanish. Server messages are in English.
 
 ## Tech Stack
 
-- **React 18** with Vite
+**Client** (`my-app/client`)
+- **React 19** with Vite
 - **Material UI (MUI)** for UI components
 - **React Router v7** for client-side routing
-- **@react-google-maps/api** for Google Maps integration
+- **@react-google-maps/api** for Google Maps
+- **EmailJS** for order emails
 - **Google Tag Manager** for analytics
 
-## Available Scripts
+**Server** (`my-app/server`)
+- **Node.js** with Express 5
+- **MySQL** for products, prices, payments and admin users
+- **ATH Móvil** for payments and **Telnyx** for text messages
+- **Google Places** for hours and reviews, and **Google Sheets** for events and announcements
 
-### `npm start`
-Runs the app in development mode at [http://localhost:3000](http://localhost:3000).
+## Running Locally
 
-### `npm run build`
-Builds the app for production to the `dist` folder.
+Install the packages in `my-app`, `my-app/client` and `my-app/server` with `npm install`, and create the environment files below.
 
-### `npm run preview`
-Previews the production build locally.
+| Command | Folder | What it does |
+|---|---|---|
+| `npm run dev` | `my-app` | Starts the client and the server |
+| `npm start` | `my-app/client` | Starts the client at [http://localhost:3000](http://localhost:3000) |
+| `npm run build` | `my-app/client` | Builds the client into `dist` |
+| `npm run preview` | `my-app/client` | Previews the production build |
+| `npm start` | `my-app/server` | Starts the server on port 5000 |
+
+Without `VITE_API_BASE_URL`, the client uses the **production** server, even in development.
 
 ## Environment Variables
 
-Create a `.env` file in the client folder with the following variables:
+Environment files are in `.gitignore`. In production, the variables are set in Vercel and Render.
 
-## Overview
-This site is built to showcase product photos for a small business. It features a React frontend and a server that 
-fetches hours of operation from Google Places API. It also fetches Google Reviews using Google services.
+**Client** (`my-app/client/.env`)
 
-This project is currently private and for internal use only, since I am, and most likely will be, the sole contributor.
+| Variable | Use |
+|---|---|
+| `VITE_API_BASE_URL` | Server address |
+| `VITE_GOOGLE_MAPS_API_KEY`, `VITE_GOOGLE_MAPS_ID` | Map |
+| `VITE_PLACE_ID` | "Leave a review" link |
 
-## License
-No license. But as the sole developer, I hold all rights to this software.
+**Server** (`my-app/server/.env.development`)
 
-## Usage
-This app is for a small business owner to be used for commercial purposes. 
-
-## Notes / To-Do
-- Add image upload functionality
-- Separate folders for client and server code (with modification of start process to start client and server simultaneously)
-- Implement user authentication for admin panel
-- Implement portal to update prices from admin panel
-- Implement some form of real-time update if prices change (could be polling, but would prefer a more dynamic way for this)
-
-All rights reserved. This software is the proprietary property of Hector Fontanez and Huevos Express PR and may not be copied, modified, or distributed without written permission.
-
+| Variable | Use |
+|---|---|
+| `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | MySQL. The password is encrypted |
+| `ENCRYPTION_KEY` | Decrypts `DB_PASSWORD` |
+| `JWT_SECRET` | Signs admin sessions |
+| `GOOGLE_API_KEY`, `PLACE_ID` | Business hours, address and reviews |
+| `GOOGLE_CREDENTIALS_JSON` | Google Sheets |
+| `ATHM_PUBLIC_TOKEN` | ATH Móvil. Without it, the form only offers pay on delivery |
+| `EMAILJS_PRIVATE_KEY` | Emails for orders paid with ATH Móvil |
+| `TELNYX_API_KEY`, `TELNYX_PHONE_NUMBER` | Text messages |
+| `ORDER_SMS_RECIPIENTS` | Phones that get a text for each order, separated by commas. Without it, no texts are sent |
+| `PORT` | Optional. The default is 5000 |
 
 ## Project Structure
+
 ```text
-src/
-├── components/ # Reusable UI components
-│ ├── BusinessAddress.jsx
-│ ├── BusinessHours.jsx
-│ ├── CheckoutDialog.jsx
-│ ├── EmbeddedReviews.jsx
-│ ├── ErrorBoundary.jsx
-│ ├── EventCard.jsx
-│ ├── GoogleMapsWidget.jsx
-│ ├── Header.jsx
-│ ├── HistoryGallery.jsx
-│ ├── HeroesGallery.jsx
-│ ├── Layout.jsx
-│ ├── MonthSection.jsx
-│ ├── OrderForm.jsx
-│ ├── PageTabs.jsx
-│ ├── ProductBox.jsx
-│ ├── ProductForm.jsx
-│ ├── ProductFormActions.jsx
-│ ├── ProductPayment.jsx
-│ ├── ProductSelector.jsx
-│ ├── Ticker.jsx
-│ └── YearSection.jsx
-├── context/ # React context providers
-│ ├── AuthContext.jsx
-│ └── BusinessContext.jsx
-├── pages/ # Page components
-│ ├── Activities.jsx
-│ ├── MyHeroes.jsx
-│ ├── MyHistory.jsx
-│ ├── Product.jsx
-│ └── ProductAdmin.jsx
-├── utils/ # Utility functions
-│ └── eventUtils.js
-├── config.js # Shared configuration (API base URL, IS_DEV)
-└── index.jsx # App entry point
+.github/workflows/   # Tests for every pull request
+my-app/
+├── client/
+│   ├── e2e/         # Playwright browser tests
+│   ├── public/      # Images, manifest, and the script that removes the old service worker
+│   └── src/
+│       ├── components/  # Reusable UI components
+│       ├── context/     # Admin session and business information
+│       ├── pages/       # One component per page
+│       ├── utils/       # Event helpers
+│       ├── config.js    # Server address and development flag
+│       ├── App.jsx      # Routes
+│       └── index.jsx    # Entry point and theme
+└── server/
+    ├── middleware/  # Admin authentication
+    ├── migrations/  # SQL for order prices and payments
+    ├── routes/      # API routes
+    ├── test/        # Server tests
+    ├── utils/       # ATH Móvil, email, text messages and Google Sheets
+    └── server.js    # Entry point
 ```
+
+## Pages
+
+| Address | Page |
+|---|---|
+| `/` | Prices and order button, followed by Mi Historia |
+| `/product` | Products, order form, hours, map and reviews |
+| `/history` | Mi Historia |
+| `/heroes` | Mis Héroes |
+| `/calendar` | Events. `/activities` redirects here |
+| `/admin/products` | Product administration, for admins only |
+
+Any other address shows "Página no encontrada".
 
 ## Features
 
-### Product Management
-- Responsive product carousel (1/2/3 cards based on screen size)
-- Skeleton loading while products fetch
-- Product admin page for CRUD operations with tooltip support
-- Payment product selector with checkout dialog
+### Products
+- Prices on the homepage and the product page come from the `products` table
+- Admins can add, edit and delete products, including their tooltips
+- The product page shows 1, 2 or 3 cards depending on the screen size
+
+### Orders
+- Plates (`Platos`) are sold from 3 to 11, and boxes (`Caja`) from 1 to 3. A plate is 30 eggs and a box is 12 plates
+- The business name is optional. Order emails show "N/A" when it is blank
+- Order emails include a Google Maps link made from the street, town and ZIP
+- Closing the form or changing pages keeps an unfinished order. "Cancelar", a completed order or a refresh clears it
+- Pay-on-delivery orders are emailed by the browser. It then calls `/api/notify-order`, which sends a fixed text and limits how many can be sent
 
 ### Payment (ATH Móvil)
-- The order form shows the total and lets customers pay with ATH Móvil or on delivery
-- Prices and the high-priority charge are in the `order_prices` table
+- Order prices and the high-priority charge are in the `order_prices` table. They are separate from the `products` table, and the admin page does not edit them
 - The customer confirms in the ATH Móvil app; the server then charges, and emails and texts the business (`server/utils/athPayments.js`)
-- Without `ATHM_PUBLIC_TOKEN` on the server, the form only offers pay on delivery
 - There is no sandbox: with a real token, every payment is real
 - Refunds are made in the ATH Business app
 - Setup: run `server/migrations/001_ath_movil.sql`, then add `ATHM_PUBLIC_TOKEN` and `EMAILJS_PRIVATE_KEY` to the server environment
-- Tests: `npm test` in `server` (needs a local MySQL with TLS) and `npx playwright test ath-movil` in `client`; neither one makes real payments
 
 ### Business Information
-- `BusinessContext` — single API call shared across all business components
-- Business hours displayed in Spanish with 12h format
-- Google Maps with custom `AdvancedMarkerElement` pin
-- Google Reviews carousel with overall rating, total review count, and "leave a review" button
-- Business address with formatted Puerto Rico address display
+- `BusinessContext` makes one API call and shares it with the hours, address, map and reviews
+- Google Reviews with the overall rating, number of reviews and a link to leave one
 
-### Activities / Events
-- Events fetched from Google Sheets
-- Recurring events support (DAILY, WEEKLY, MONTHLY) via `expandRecurringEvents`
-- Events grouped by year and month
-- Google Calendar integration per event
-- Fried egg themed event cards
+### Events and Announcements
+- Both are managed in Google Sheets
+- Events can repeat (DAILY, WEEKLY, MONTHLY) and can be added to Google Calendar
 
 ### Slideshows
-- Mi Historia — fadeshow with pause on hover/touch
-- Mis Héroes — fadeshow with pause on hover/touch
-- Accurate timer resumption when hover/touch ends
-
-### Security & Performance
-- AES-256-CBC encrypted database password
-- Image compression (all images under 150KB)
-- Next image preloading for smooth slideshow transitions
-- Error boundary for graceful error handling
-- All Dependabot alerts resolved
+- Mi Historia and Mis Héroes pause on hover or touch, and resume with the time that was left
 
 ### SEO
 - Open Graph and Twitter meta tags
-- Sitemap submitted to Google Search Console
-- `lang="es"` on HTML element
+- The build generates the sitemap and `robots.txt`
+- The not-found page is marked `noindex`
 
-## Architecture Notes
+## Tests
 
-- `src/config.js` — shared `API_BASE_URL` and `IS_DEV` constants used across all components
-- `src/context/BusinessContext.jsx` — fetches `/business` once and shares data with `BusinessHours`, `GoogleMapsWidget`, and `EmbeddedReviews`
-- `src/context/AuthContext.jsx` — handles admin authentication with JWT
-- Google Tag Manager (`GTM-PQFCPS2M`) handles analytics
+GitHub Actions runs the server tests, the client build and the browser tests on every pull request.
+
+- **Server:** `npm test` in `my-app/server`. Needs a local MySQL with TLS, and `TEST_DB_USER` and `TEST_DB_PASSWORD`
+- **Browser:** `npx playwright test --grep-invert @submits` in `my-app/client`, with `VITE_API_BASE_URL=http://localhost:5000` so that nothing reaches production
+
+Tests tagged `@submits` send **real orders and emails**. Leave them out unless that is the intention.
 
 ## Deployment
 
-- **Client** — deployed on **Vercel** (Framework: Vite, Root: `my-app/client`)
-- **Server** — deployed on **Render**
-- **Database** — MySQL hosted on **Kamatera**
+The footer shows the date of the last commit in the deployed build. Price changes in the database do not affect it.
+
+- **Client:** Vercel (Framework: Vite, Root: `my-app/client`)
+- **Server:** Render
+- **Database:** MySQL on Kamatera
 
 ## Security Notes
 
-- All Dependabot alerts resolved
-- Database password encrypted with AES-256-CBC before storage in `.env`
-- No payment card data is stored or processed by this app — payments happen in the ATH Móvil app
-- `.env` files are in `.gitignore` and never committed
+- Admin routes need a signed session, and passwords are hashed with bcrypt
+- Logins, payments, product changes and order texts have rate limits
+- The database password is encrypted with AES-256-CBC
+- No payment card data is stored or processed by this app: payments happen in the ATH Móvil app
+
+## To-Do
+
+- Upload product images from the admin page
+- Edit order prices from the admin page
+- Send pay-on-delivery orders through the server
+- Record orders as Google Ads conversions
+
+## License
+
+The code is public to view, but it is not open source. All rights reserved. This software is the proprietary property of Hector Fontanez and Huevos Express PR and may not be copied, modified, or distributed without written permission.

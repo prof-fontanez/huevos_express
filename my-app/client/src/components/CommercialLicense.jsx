@@ -14,7 +14,7 @@ const CommercialLicense = () => {
                 variant="body2"
                 sx={{ marginTop: 1, textAlign: 'center' }}
             >
-                Commercio registrado:{' '}
+                Comercio registrado:{' '}
                 <span
                     onClick={handleOpen}
                     style={{ color: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}

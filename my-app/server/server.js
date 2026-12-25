@@ -9,7 +9,7 @@ import announcementsRouter from './routes/announcements.js';
 import notifyRouter from './routes/notifications.js';
 import eventsRouter from './routes/events.js';
 import paymentsRouter from './routes/payments.js';
-import { resumePendingPayments } from './utils/athPayments.js';
+import { deleteOldPersonalData, resumePendingPayments } from './utils/athPayments.js';
 
 // ✅ Load environment variables early (only in development)
 if (process.env.NODE_ENV !== 'production') {
@@ -54,4 +54,6 @@ app.get('/', (req, res) => {
 app.listen(PORT, () => {
   console.log(`Server listening on http://localhost:${PORT}`);
   resumePendingPayments();
+  deleteOldPersonalData();
+  setInterval(deleteOldPersonalData, 24 * 60 * 60 * 1000);
 });

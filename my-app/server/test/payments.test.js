@@ -327,3 +327,24 @@ test('a restarted server finishes pending payments', async () => {
     await payments.resumePendingPayments();
     await waitFor(id, 'COMPLETED');
 });
+
+test('deletes personal data after 90 days, and keeps the sale', async () => {
+    const add = async (days, status) => {
+        const id = crypto.randomUUID();
+        await db.query(`INSERT INTO ath_payments (id, ecommerce_id, status, total, reference_number, order_data, created_at, updated_at)
+            VALUES (?, ?, ?, 54.3, 'ref-9', ?, NOW() - INTERVAL ? DAY, NOW() - INTERVAL ? DAY)`,
+        [id, id, status, JSON.stringify({ ...ORDER, qty: 3 }), days, days]);
+        return id;
+    };
+    const read = async (id) => (await db.query('SELECT * FROM ath_payments WHERE id = ?', [id]))[0][0];
+    const old = await Promise.all(['COMPLETED', 'CANCELLED', 'FAILED', 'REVIEW'].map((status) => add(91, status)));
+    const untouched = [await add(89, 'COMPLETED'), await add(91, 'OPEN')];
+    const before = await Promise.all([...old, ...untouched].map(read));
+
+    await payments.deleteOldPersonalData();
+    await payments.deleteOldPersonalData(); // a second run changes nothing
+
+    const now = await Promise.all([...old, ...untouched].map(read));
+    old.forEach((_, i) => assert.deepEqual(now[i], { ...before[i], order_data: { qty: 3, type: 'Platos', priority: 'normal' } }));
+    assert.deepEqual(now.slice(old.length), before.slice(old.length));
+});

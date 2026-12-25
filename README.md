@@ -126,6 +126,7 @@ Any other address shows "Página no encontrada".
 - The customer confirms in the ATH Móvil app; the server then charges, and emails and texts the business (`server/utils/athPayments.js`)
 - There is no sandbox: with a real token, every payment is real
 - Refunds are made in the ATH Business app
+- After 90 days the server deletes the customer's name, business, address, phone, email, and message from `ath_payments`. What was ordered, the total, the reference, and the dates stay
 - Setup: run `server/migrations/001_ath_movil.sql`, then add `ATHM_PUBLIC_TOKEN` and `EMAILJS_PRIVATE_KEY` to the server environment
 
 ### Business Information

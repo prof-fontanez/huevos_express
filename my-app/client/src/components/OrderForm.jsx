@@ -207,12 +207,7 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
         }
 
         // Send SMS notification
-        fetch(`${API_BASE_URL}/api/notify-order`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ customerName: formData.name }),
-        })
-            .then(res => res.json())
+        fetch(`${API_BASE_URL}/api/notify-order`, { method: 'POST' })
             .catch(err => console.error('SMS notification failed:', err));
 
         finishOrder();

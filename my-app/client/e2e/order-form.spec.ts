@@ -301,6 +301,11 @@ test.describe('Opening and dismissing', () => {
     await expect(ordenar(page)).toBeVisible();
   });
 
+  test('the form explains the plate and box sizes', async ({ page }) => {
+    await openOrderForm(page);
+    await expect(page.getByText('1 plato = 30 huevos · 1 caja = 12 platos')).toBeVisible();
+  });
+
   test('TC-27 CANCELAR dismisses the form', async ({ page }) => {
     await openOrderForm(page);
     await page.getByRole('button', { name: 'CANCELAR' }).click();

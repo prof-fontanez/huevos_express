@@ -2,13 +2,20 @@
 import Telnyx from 'telnyx';
 
 const telnyx = Telnyx(process.env.TELNYX_API_KEY);
-const RECIPIENTS = ['+17879221754', '+19392859002'];
+
+// ORDER_SMS_RECIPIENTS="+17875550100,+17875550101" -> ['+17875550100', '+17875550101']
+export const getRecipients = () => (process.env.ORDER_SMS_RECIPIENTS ?? '')
+  .split(',')
+  .map((phone) => phone.trim())
+  .filter(Boolean);
 
 // Texts the business. Never throws: returns one result per recipient.
 async function send(text) {
   const results = [];
+  const recipients = getRecipients();
+  if (!recipients.length) console.error('ORDER_SMS_RECIPIENTS is missing: orders will not be texted');
 
-  for (const to of RECIPIENTS) {
+  for (const to of recipients) {
     try {
       const response = await telnyx.messages.create({
         from: process.env.TELNYX_PHONE_NUMBER,

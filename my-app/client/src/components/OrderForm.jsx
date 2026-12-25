@@ -108,7 +108,6 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
         const newErrors = {};
 
         if (!formData.name.trim()) newErrors.name = 'Requerido';
-        if (!formData.business.trim()) newErrors.business = 'Requerido';
         if (!formData.address.trim()) newErrors.address = 'Requerido';
         if (!formData.city.trim()) newErrors.city = 'Requerido';
         if (!formData.zip.trim()) newErrors.zip = 'Requerido';
@@ -313,7 +312,7 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
                         required
                     />
                     <TextField
-                        label="Nombre del negocio"
+                        label="Nombre del negocio (opcional)"
                         name="business"
                         type="text"
                         fullWidth
@@ -321,9 +320,6 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
                         value={formData.business}
                         onChange={handleChange}
                         placeholder="Mi Negocio"
-                        error={!!errors.business}
-                        helperText={errors.business}
-                        required
                     />
                     <TextField
                         label="Dirección"

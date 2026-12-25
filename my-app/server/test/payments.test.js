@@ -180,6 +180,16 @@ test('charges once after the customer confirms, and notifies the business once',
     assert.equal(row.auth_token, null);
 });
 
+test('takes a home order without a business, and maps the address', async () => {
+    const { code, body } = await start({ business: '' });
+    assert.equal(code, 201);
+    ath.status = 'CONFIRM';
+    await waitFor(body.id, 'COMPLETED');
+    const { template_params: params } = await waitForEmail();
+    assert.equal(params.business, '');
+    assert.equal(new URL(params.googleMapsLink).searchParams.get('q'), 'Calle 1, Cidra, PR 00739');
+});
+
 test('adds the high-priority charge once per order', async () => {
     const { code, body } = await start({ priority: 'alta' }, { expectedTotal: 74.3 });
     assert.equal(code, 201);
@@ -196,6 +206,7 @@ test('refuses bad orders without contacting ATH Móvil', async () => {
     assert.equal((await start({ type: 'Caja', qty: '1' })).code, 400); // no price
     assert.equal((await start({ type: 'constructor' })).code, 400);
     assert.equal((await start({ name: ' ' })).code, 400);
+    assert.equal((await start({ business: 'x'.repeat(201) })).code, 400);
     assert.equal((await start({}, { athPhone: '123' })).code, 400);
     assert.equal(ath.calls.length, 0);
 });

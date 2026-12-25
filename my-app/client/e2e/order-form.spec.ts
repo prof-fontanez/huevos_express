@@ -17,7 +17,7 @@ const TEST_MESSAGE = 'Mensaje de prueba';
 // TODO: visible labels of the form fields
 const FIELD_LABELS = {
   nombre: 'Nombre',
-  negocio: 'Nombre del negocio',
+  negocio: 'Nombre del negocio (opcional)',
   direccion: 'Dirección',
   pueblo: 'Pueblo',
   codigoPostal: 'Código Postal',
@@ -37,8 +37,9 @@ const VALID = {
 };
 
 type FieldKey = keyof typeof FIELD_LABELS;
-type RequiredField = keyof typeof VALID;
-const REQUIRED = Object.keys(VALID) as RequiredField[];
+type FilledField = keyof typeof VALID;
+const FILLED = Object.keys(VALID) as FilledField[];
+const REQUIRED = FILLED.filter((key) => key !== 'negocio');
 
 const CONFIRMATION =
   'Muchas gracias por su encargo. Procesaremos su orden dependiendo de la prioridad seleccionada.';
@@ -70,9 +71,9 @@ async function openOrderForm(page: Page) {
 
 async function fillValid(
   page: Page,
-  { except, mensaje = TEST_MESSAGE }: { except?: RequiredField; mensaje?: string | null } = {},
+  { except, mensaje = TEST_MESSAGE }: { except?: FilledField; mensaje?: string | null } = {},
 ) {
-  for (const key of REQUIRED) {
+  for (const key of FILLED) {
     if (key !== except) await field(page, key).fill(VALID[key]);
   }
   // Pass mensaje: null to leave the field blank.
@@ -195,7 +196,7 @@ test.describe('Required fields', () => {
 
   test('TC-12 all blank -> Requerido under each required field', async ({ page }) => {
     await ordenar(page).click();
-    // Exactly 7: one per required field, none under mensaje.
+    // Exactly 6: one per required field, none under negocio or mensaje.
     await expect(requerido(page)).toHaveCount(REQUIRED.length);
     await expect(ordenar(page)).toBeVisible();
   });

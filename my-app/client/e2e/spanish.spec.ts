@@ -16,7 +16,7 @@ test('login errors are in Spanish', async ({ page }) => {
   await expect(page.getByText('Usuario o contraseña incorrectos.')).toBeVisible();
 });
 
-test('logging in and out is in Spanish', async ({ page }) => {
+test('logging in, the admin page and logging out are in Spanish', async ({ page }) => {
   await page.route('**/api/auth/login', (route) =>
     route.fulfill({ json: { success: true, token: 't', username: 'ana', is_admin: true } }));
   await page.goto('/');
@@ -28,6 +28,11 @@ test('logging in and out is in Spanish', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Iniciar sesión' }).click();
 
   await expect(page.getByText('Hola, ana')).toBeVisible();
+  await page.getByRole('tab', { name: 'Admin' }).click();
+  await expect(page.getByText('Administración de productos')).toBeVisible();
+  await expect(page.getByLabel('Precio')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Crear producto' })).toBeVisible();
+
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page.getByRole('button', { name: 'Iniciar sesión' })).toBeVisible();
 });

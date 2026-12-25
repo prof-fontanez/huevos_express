@@ -43,7 +43,7 @@ const ProductAdmin = () => {
             setProducts(data);
         } catch (err) {
             console.error('Error loading products:', err);
-            alert('Failed to load products.');
+            alert('No se pudieron cargar los productos.');
         } finally {
             setLoading(false);
         }
@@ -103,16 +103,16 @@ const ProductAdmin = () => {
             const result = await res.json();
 
             if (result.success) {
-                alert(selectedId === 'new' ? 'Product created!' : 'Product updated!');
+                alert(selectedId === 'new' ? 'Producto creado.' : 'Producto actualizado.');
                 await fetchProducts();
                 setSelectedId('new');
                 setForm({ title: '', description: '', price: '', image_url: '', has_tooltip: false, tooltip_msg: '' });
             } else {
-                alert('Save failed.');
+                alert('No se pudo guardar el producto.');
             }
         } catch (err) {
             console.error('Save error:', err);
-            alert('Save error occurred.');
+            alert('Ocurrió un error al guardar. Intente de nuevo.');
         } finally {
             setSaving(false);
         }
@@ -120,7 +120,7 @@ const ProductAdmin = () => {
 
     const handleDelete = async () => {
         if (selectedId === 'new') return;
-        const confirmDelete = window.confirm('Delete this product?');
+        const confirmDelete = window.confirm('¿Eliminar este producto?');
         if (!confirmDelete) return;
 
         try {
@@ -130,16 +130,16 @@ const ProductAdmin = () => {
             });
             const result = await res.json();
             if (result.success) {
-                alert('Product deleted!');
+                alert('Producto eliminado.');
                 await fetchProducts();
                 setSelectedId('new');
                 setForm({ title: '', description: '', price: '', image_url: '', has_tooltip: false, tooltip_msg: '' });
             } else {
-                alert('Delete failed.');
+                alert('No se pudo eliminar el producto.');
             }
         } catch (err) {
             console.error('Delete error:', err);
-            alert('Delete error occurred.');
+            alert('Ocurrió un error al eliminar. Intente de nuevo.');
         }
     };
 
@@ -148,7 +148,7 @@ const ProductAdmin = () => {
         return (
             <Grid container justifyContent="center" sx={{ mt: 4 }}>
                 <Typography variant="h6" color="error">
-                    ACCESS DENIED: THIS PAGE IS FOR ADMIN USERS ONLY
+                    Acceso denegado: esta página es solo para administradores.
                 </Typography>
             </Grid>
         );
@@ -162,7 +162,7 @@ const ProductAdmin = () => {
                 <Card>
                     <CardContent>
                         <Typography variant="h5" gutterBottom>
-                            Product Administration
+                            Administración de productos
                         </Typography>
 
                         <ProductSelector

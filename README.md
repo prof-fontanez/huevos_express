@@ -1,6 +1,6 @@
 # Huevos Express PR
 
-Website for Huevos Express PR, a local egg delivery business in Toa Baja, Puerto Rico: [www.huevosexpresspr.com](https://www.huevosexpresspr.com). Customers can see prices, order for a home or a business, and pay with ATH Móvil or on delivery. Everything visitors see is in Spanish. The admin page and server messages are in English.
+Website for Huevos Express PR, a local egg delivery business in Toa Baja, Puerto Rico: [www.huevosexpresspr.com](https://www.huevosexpresspr.com). Customers can see prices, order for a home or a business, and pay with ATH Móvil or on delivery. The site, including the admin page, is in Spanish. Server messages are in English.
 
 ## Tech Stack
 

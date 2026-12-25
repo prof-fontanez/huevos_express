@@ -4,14 +4,14 @@ const ProductForm = ({ form, onChange }) => {
     return (
         <>
             <TextField
-                label="Title"
+                label="Título"
                 fullWidth
                 margin="normal"
                 value={form.title}
                 onChange={(e) => onChange('title', e.target.value)}
             />
             <TextField
-                label="Description"
+                label="Descripción"
                 fullWidth
                 margin="normal"
                 multiline
@@ -20,14 +20,14 @@ const ProductForm = ({ form, onChange }) => {
                 onChange={(e) => onChange('description', e.target.value)}
             />
             <TextField
-                label="Price"
+                label="Precio"
                 fullWidth
                 margin="normal"
                 value={form.price}
                 onChange={(e) => onChange('price', e.target.value)}
             />
             <TextField
-                label="Image URL"
+                label="Dirección (URL) de la imagen"
                 fullWidth
                 margin="normal"
                 value={form.image_url}
@@ -39,11 +39,11 @@ const ProductForm = ({ form, onChange }) => {
                     checked={!!form.has_tooltip}
                     onChange={(e) => onChange('has_tooltip', e.target.checked)}
                 />
-                Tooltip
+                Mostrar información adicional
             </label>
             {form.has_tooltip && (
                 <TextField
-                    label="Tooltip Message"
+                    label="Información adicional"
                     fullWidth
                     margin="normal"
                     inputProps={{ maxLength: 100 }}

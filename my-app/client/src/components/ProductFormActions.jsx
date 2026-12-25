@@ -10,7 +10,7 @@ const ProductFormActions = ({ selectedId, saving, onSave, onDelete }) => {
                 disabled={saving}
                 sx={{ mt: 2 }}
             >
-                {saving ? 'Saving...' : selectedId === 'new' ? 'Create Product' : 'Save Changes'}
+                {saving ? 'Guardando...' : selectedId === 'new' ? 'Crear producto' : 'Guardar cambios'}
             </Button>
 
             {selectedId !== 'new' && (
@@ -21,7 +21,7 @@ const ProductFormActions = ({ selectedId, saving, onSave, onDelete }) => {
                     onClick={onDelete}
                     sx={{ mt: 1 }}
                 >
-                    Delete Product
+                    Eliminar producto
                 </Button>
             )}
         </>

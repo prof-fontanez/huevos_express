@@ -173,6 +173,7 @@ The footer shows the date of the last commit in the deployed build. Price change
 
 - Admin routes need a signed session, and passwords are hashed with bcrypt
 - Logins, payments, product changes, order texts and Google Places calls have rate limits
+- The server sends the standard security headers with `helmet`. The site's own are in `client/vercel.json`, and stop other sites from showing it inside a frame
 - The database password is encrypted with AES-256-CBC
 - No payment card data is stored or processed by this app: payments happen in the ATH Móvil app
 

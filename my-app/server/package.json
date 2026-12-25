@@ -21,6 +21,7 @@
     "express": "^5.1.0",
     "express-rate-limit": "^8.7.6",
     "googleapis": "^148.0.0",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.2",
     "mysql2": "^3.27.0",
     "telnyx": "^2.0.0"

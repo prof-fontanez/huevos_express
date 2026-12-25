@@ -98,7 +98,8 @@ async function giveUp(payment) {
         await cancel(payment.id);
     } else if (await transition(payment.id, ['AUTHORIZING'], 'REVIEW')) {
         await notifyBusiness(payment, {
-            emailText: 'SIN CONFIRMAR. Verifica en ATH Business si se cobró.',
+            // The customer gets a copy of this email
+            emailText: 'ATH Móvil, PENDIENTE DE CONFIRMAR. No pague otra vez; nos comunicaremos con usted.',
             smsIntro: 'Verifica en ATH Business si se cobró esta orden',
         });
     }

@@ -51,7 +51,7 @@ const storePayment = (payment) => {
 
 const isValidPhone = (phone) => /^1?\d{10}$/.test(phone.replace(/\D/g, ''));
 
-const OrderForm = () => {
+const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) => {
     // const navigate = useNavigate();
 
     const [errors, setErrors] = useState({});
@@ -270,8 +270,8 @@ const OrderForm = () => {
 
     return (
         <>
-            <Button variant="contained" onClick={handleOpen}>
-                Forma de pedido
+            <Button variant="contained" size={buttonSize} onClick={handleOpen}>
+                {buttonLabel}
             </Button>
             <Typography variant='body2'>Tres platos o más</Typography>
             <Modal open={open} onClose={handleCancel}>

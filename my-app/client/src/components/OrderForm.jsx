@@ -418,6 +418,9 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
                             </Select>
                         </FormControl>
                     </Box>
+                    <Typography variant="caption" component="p">
+                        1 plato = 30 huevos · 1 caja = 12 platos
+                    </Typography>
                     <FormControl margin="normal">
                         <FormControl component="fieldset">
                             <Stack direction="row" alignItems="center" spacing={1} mb={1}>

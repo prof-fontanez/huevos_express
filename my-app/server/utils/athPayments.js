@@ -13,6 +13,7 @@
 import crypto from 'crypto';
 import db from '../db.js';
 import * as athMovil from './athMovil.js';
+import * as orderEmail from './orderEmail.js';
 import { orderSms } from './orderSms.js';
 
 const POLL_MS = Number(process.env.ATHM_POLL_MS) || 3000;
@@ -50,17 +51,27 @@ async function transition(id, from, to, referenceNumber = null) {
     return result.affectedRows === 1;
 }
 
-function describeOrder(payment) {
+// Emails and texts the business. Neither one depends on the other working.
+async function notifyBusiness(payment, { emailText, smsIntro, smsEnding = '' }) {
     const order = typeof payment.order_data === 'string'
         ? JSON.parse(payment.order_data)
         : payment.order_data;
-    return `${order.name}, ${order.qty} ${order.type}, $${payment.total}. `
+    const details = `${order.name}, ${order.qty} ${order.type}, $${payment.total}. `
         + `Tel. ${order.phone}. ${order.address}, ${order.city} ${order.zip}. Prioridad ${order.priority}.`;
+
+    await Promise.all([
+        orderEmail.sendOrderEmail(order, payment.total, emailText),
+        orderSms.send(`${smsIntro}: ${details}${smsEnding}`),
+    ]);
 }
 
 async function complete(payment, referenceNumber) {
     if (await transition(payment.id, PENDING, 'COMPLETED', referenceNumber)) {
-        await orderSms.send(`Nueva orden PAGADA con ATH Móvil: ${describeOrder(payment)} Ref. ${referenceNumber}`);
+        await notifyBusiness(payment, {
+            emailText: `PAGADO con ATH Móvil. Ref. ${referenceNumber}`,
+            smsIntro: 'Nueva orden PAGADA con ATH Móvil',
+            smsEnding: ` Ref. ${referenceNumber}`,
+        });
     }
 }
 
@@ -86,7 +97,10 @@ async function giveUp(payment) {
     if (payment.status === 'OPEN') {
         await cancel(payment.id);
     } else if (await transition(payment.id, ['AUTHORIZING'], 'REVIEW')) {
-        await orderSms.send(`Verifica en ATH Business si se cobró esta orden: ${describeOrder(payment)}`);
+        await notifyBusiness(payment, {
+            emailText: 'SIN CONFIRMAR. Verifica en ATH Business si se cobró.',
+            smsIntro: 'Verifica en ATH Business si se cobró esta orden',
+        });
     }
 }
 
@@ -146,6 +160,9 @@ export async function track(id) {
 // Picks up payments that were in progress when the server stopped.
 export async function resumePendingPayments() {
     if (!athMovil.isConfigured()) return;
+    if (!orderEmail.isConfigured()) {
+        console.error('EMAILJS_PRIVATE_KEY is missing: paid orders will not be emailed');
+    }
     try {
         const [rows] = await db.execute(
             "SELECT id FROM ath_payments WHERE status IN ('OPEN', 'AUTHORIZING')"

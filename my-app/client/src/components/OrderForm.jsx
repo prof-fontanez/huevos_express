@@ -49,6 +49,10 @@ const storePayment = (payment) => {
     }
 };
 
+// Keeps an unfinished order when the customer closes the form or changes pages.
+// It is only in memory, so a refresh clears it: shared devices keep no addresses.
+let draft = {};
+
 const isValidPhone = (phone) => /^1?\d{10}$/.test(phone.replace(/\D/g, ''));
 
 const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) => {
@@ -75,12 +79,16 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
     const DEFAULT_PAYMENT_METHOD = 'ath'; // 'entrega' or 'ath'
 
     const [payment, setPayment] = useState(loadPayment); // { id, total, order }
-    const [formData, setFormData] = useState(payment?.order ?? defaultFormData);
+    const [formData, setFormData] = useState(payment?.order ?? draft.formData ?? defaultFormData);
     const [pricing, setPricing] = useState({ prices: {}, athMovil: false });
-    const [paymentMethod, setPaymentMethod] = useState(DEFAULT_PAYMENT_METHOD);
-    const [athPhone, setAthPhone] = useState('');
+    const [paymentMethod, setPaymentMethod] = useState(draft.paymentMethod ?? DEFAULT_PAYMENT_METHOD);
+    const [athPhone, setAthPhone] = useState(draft.athPhone ?? '');
     const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState('');
+
+    useEffect(() => {
+        draft = { formData, paymentMethod, athPhone };
+    }, [formData, paymentMethod, athPhone]);
 
     const loadPricing = () => {
         fetch(`${API_BASE_URL}/api/payments/prices`)
@@ -175,11 +183,17 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
         );
     };
 
+    const resetForm = () => {
+        setFormData(defaultFormData);
+        setPaymentMethod(DEFAULT_PAYMENT_METHOD);
+        setAthPhone('');
+        setErrors({});
+    };
+
     const finishOrder = () => {
         setConfirmationOpen(true);
         setOpen(false);
-        setFormData(defaultFormData);
-        setErrors({});
+        resetForm();
         // navigate('/thankyou');
     };
 
@@ -253,17 +267,19 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
 
     const handleCancel = () => {
         setOpen(false);
-        setFormData(defaultFormData);
-        setErrors({});
+        resetForm();
+    };
+
+    // Esc or a click outside: keeps what was typed. Ignored while an order is
+    // being sent, so that it cannot be reopened and sent twice.
+    const handleClose = () => {
+        if (!submitting) setOpen(false);
     };
 
     const handleOpen = () => {
         loadPricing();
         setErrors({});
         setSubmitError('');
-        setPaymentMethod(DEFAULT_PAYMENT_METHOD);
-        setAthPhone('');
-        setFormData(defaultFormData);
         setOpen(true);
     };
 
@@ -273,7 +289,7 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
                 {buttonLabel}
             </Button>
             <Typography variant='body2'>Tres platos o más</Typography>
-            <Modal open={open} onClose={handleCancel}>
+            <Modal open={open} onClose={handleClose}>
                 <Box
                     sx={{
                         position: 'absolute',

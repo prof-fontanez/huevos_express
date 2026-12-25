@@ -101,6 +101,7 @@ my-app/
 | `/history` | Mi Historia |
 | `/heroes` | Mis Héroes |
 | `/calendar` | Events. `/activities` redirects here |
+| `/privacidad` | Privacy policy. Update it when the site collects something new or sends data to another service |
 | `/admin/products` | Product administration, for admins only |
 
 Any other address shows "Página no encontrada".

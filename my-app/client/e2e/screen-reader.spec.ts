@@ -32,6 +32,7 @@ for (const [path, heading, title] of [
   ['/history', 'Mi Historia', 'Mi Historia | Huevos Express PR'],
   ['/heroes', 'Mis Héroes', 'Mis Héroes | Huevos Express PR'],
   ['/calendar', 'Calendario', 'Calendario | Huevos Express PR'],
+  ['/privacidad', 'Política de privacidad', 'Política de privacidad | Huevos Express PR'],
   ['/no-existe', 'Página no encontrada', 'Página no encontrada | Huevos Express PR'],
 ] as const) {
   test(`${path} has one main heading, its own title and no axe problems`, async ({ page }) => {

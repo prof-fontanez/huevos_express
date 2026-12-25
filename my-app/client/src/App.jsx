@@ -8,6 +8,7 @@ import ProductAdmin from './pages/ProductAdmin';
 import Activities from './pages/Activities';
 import MyHeroes from './pages/MyHeroes';
 import NotFound from './pages/NotFound';
+import Privacy from './pages/Privacy';
 import { useAuth } from './context/AuthContext';
 
 function App() {
@@ -30,6 +31,7 @@ function App() {
           <Route path="/product" element={<Product />} />
           <Route path="/history" element={<MyHistory />} />
           <Route path="/" element={<Home />} />
+          <Route path="/privacidad" element={<Privacy />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

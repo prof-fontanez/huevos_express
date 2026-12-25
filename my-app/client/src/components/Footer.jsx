@@ -1,4 +1,5 @@
-import { Box, Typography } from '@mui/material';
+import { Box, Link, Typography } from '@mui/material';
+import { Link as RouterLink } from 'react-router-dom';
 import SocialMedia from './SocialMedia';
 import WebmasterInfo from './WebmasterInfo';
 import CommercialLicense from './CommercialLicense';
@@ -23,6 +24,11 @@ const Footer = () => {
             <SocialMedia />
             <CommercialLicense />
             <WebmasterInfo />
+            <Typography variant="body2" sx={{ mt: 2 }}>
+                <Link component={RouterLink} to="/privacidad" color="inherit" underline="always">
+                    Política de privacidad
+                </Link>
+            </Typography>
             <Typography variant="body2" align="center" sx={{ p: 2, textAlign: 'center' }}>
                 © 2025 - {currentYear} Huevos Express PR. Derechos Reservados.
             </Typography>

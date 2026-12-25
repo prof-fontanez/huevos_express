@@ -98,11 +98,11 @@ src/
 ### Payment (ATH Móvil)
 - The order form shows the total and lets customers pay with ATH Móvil or on delivery
 - Prices and the high-priority charge are in the `order_prices` table
-- The customer confirms in the ATH Móvil app; the server then charges and texts the business (`server/utils/athPayments.js`)
+- The customer confirms in the ATH Móvil app; the server then charges, and emails and texts the business (`server/utils/athPayments.js`)
 - Without `ATHM_PUBLIC_TOKEN` on the server, the form only offers pay on delivery
 - There is no sandbox: with a real token, every payment is real
 - Refunds are made in the ATH Business app
-- Setup: run `server/migrations/001_ath_movil.sql`, then add `ATHM_PUBLIC_TOKEN` to the server environment
+- Setup: run `server/migrations/001_ath_movil.sql`, then add `ATHM_PUBLIC_TOKEN` and `EMAILJS_PRIVATE_KEY` to the server environment
 - Tests: `npm test` in `server` (needs a local MySQL with TLS) and `npx playwright test ath-movil` in `client`; neither one makes real payments
 
 ### Business Information

@@ -1,5 +1,5 @@
 // Runs the payment routes against a real MySQL and a fake ATH Móvil API.
-// Creates and drops its own database. Never contacts ATH Móvil or sends SMS.
+// Creates and drops its own database. Never contacts ATH Móvil or sends SMS or email.
 //
 //   TEST_DB_USER=root TEST_DB_PASSWORD=... npm test
 import { after, before, beforeEach, mock, test } from 'node:test';
@@ -44,6 +44,21 @@ const fakeAth = http.createServer(async (req, res) => {
     }
 });
 
+// ---- Fake EmailJS: refuses the first `emailFailures` requests ----
+let emails;
+let emailFailures;
+const fakeEmailJs = http.createServer(async (req, res) => {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    if (emailFailures > 0) {
+        emailFailures -= 1;
+        res.statusCode = 500;
+        return res.end('try later');
+    }
+    emails.push(JSON.parse(raw));
+    return res.end('OK');
+});
+
 const listen = (server) => new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`));
 });
@@ -61,6 +76,7 @@ before(async () => {
         ENCRYPTION_KEY: key.toString('hex'), DB_PASSWORD: `${iv.toString('hex')}:${encrypted}`,
         ATHM_BASE_URL: await listen(fakeAth), ATHM_PUBLIC_TOKEN: 'public', ATHM_POLL_MS: '20',
         TELNYX_API_KEY: 'unused',
+        EMAILJS_URL: await listen(fakeEmailJs), EMAILJS_PRIVATE_KEY: 'private', EMAILJS_RETRY_MS: '10',
     });
 
     root = await mysql.createConnection({ host, user, password, multipleStatements: true });
@@ -88,7 +104,7 @@ after(async () => {
     await db.end();
     await root.query(`DROP DATABASE ${DB}`);
     await root.end();
-    for (const server of [apiServer, fakeAth]) {
+    for (const server of [apiServer, fakeAth, fakeEmailJs]) {
         server.closeAllConnections();
         server.close();
     }
@@ -99,6 +115,8 @@ beforeEach(() => {
     ip += 1;
     ath = { ecommerceId: crypto.randomUUID(), status: 'OPEN', calls: [] };
     sms.mock.resetCalls();
+    emails = [];
+    emailFailures = 0;
 });
 
 const ORDER = {
@@ -117,6 +135,13 @@ const request = async (method, path, body) => {
 const start = (order = {}, rest = {}) => request('POST', '/ath-movil', {
     order: { ...ORDER, ...order }, athPhone: '(787) 123-4567', expectedTotal: 54.3, ...rest,
 });
+const waitForEmail = async () => {
+    for (let i = 0; i < 100 && !emails.length; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.equal(emails.length, 1);
+    return emails[0];
+};
 const waitFor = async (id, status) => {
     for (let i = 0; i < 100; i += 1) {
         const { body } = await request('GET', `/ath-movil/${id}`);
@@ -132,7 +157,7 @@ test('lists prices as numbers', async () => {
     });
 });
 
-test('charges once after the customer confirms, and texts the business once', async () => {
+test('charges once after the customer confirms, and notifies the business once', async () => {
     const { code, body } = await start();
     assert.equal(code, 201);
     assert.equal(body.total, 54.3);
@@ -146,6 +171,11 @@ test('charges once after the customer confirms, and texts the business once', as
     assert.equal(calls('authorization')[0].auth, 'Bearer jwt');
     assert.equal(sms.mock.callCount(), 1);
     assert.match(sms.mock.calls[0].arguments[0], /PAGADA.*Ana, 3 Platos, \$54\.30.*ref-1/);
+    const email = await waitForEmail();
+    assert.equal(email.accessToken, 'private');
+    assert.equal(email.template_params.name, 'Ana');
+    assert.equal(email.template_params.message, 'Total: $54.30\nPago: PAGADO con ATH Móvil. Ref. ref-1');
+    assert.match(email.template_params.googleMapsLink, /Cidra/);
     const [[row]] = await db.query('SELECT auth_token FROM ath_payments WHERE id = ?', [body.id]);
     assert.equal(row.auth_token, null);
 });
@@ -184,6 +214,7 @@ test('concurrent callers authorize only once', async () => {
     await waitFor(body.id, 'COMPLETED');
     assert.equal(calls('authorization').length, 1);
     assert.equal(sms.mock.callCount(), 1);
+    await waitForEmail();
 });
 
 test('a lost authorization response is looked up, not retried', async () => {
@@ -193,11 +224,30 @@ test('a lost authorization response is looked up, not retried', async () => {
     assert.equal(calls('authorization').length, 1);
 });
 
+test('emails a paid order even if EmailJS fails at first and texts fail', async () => {
+    emailFailures = 2;
+    sms.mock.mockImplementationOnce(async () => [{ status: 'error' }]);
+    const { body } = await start();
+    ath.status = 'CONFIRM';
+    await waitFor(body.id, 'COMPLETED');
+    await waitForEmail();
+});
+
+test('a payment still completes if EmailJS is down', async () => {
+    emailFailures = 99;
+    const { body } = await start();
+    ath.status = 'CONFIRM';
+    await waitFor(body.id, 'COMPLETED');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(emailFailures, 96); // three attempts
+});
+
 test('a refused charge fails', async () => {
     const { body } = await start();
     Object.assign(ath, { authorizeError: 'BTRA_0004', status: 'CONFIRM' });
     await waitFor(body.id, 'FAILED');
     assert.equal(sms.mock.callCount(), 0);
+    assert.equal(emails.length, 0);
 });
 
 test('an uncertain charge ends in review, never a second charge', async () => {
@@ -208,6 +258,7 @@ test('an uncertain charge ends in review, never a second charge', async () => {
     await waitFor(body.id, 'REVIEW');
     assert.equal(calls('authorization').length, 1);
     assert.match(sms.mock.calls[0].arguments[0], /Verifica en ATH Business/);
+    assert.match((await waitForEmail()).template_params.message, /SIN CONFIRMAR/);
 });
 
 test('a cancelled payment is never charged', async () => {

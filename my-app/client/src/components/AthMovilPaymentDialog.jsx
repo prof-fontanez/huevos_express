@@ -49,7 +49,7 @@ const AthMovilPaymentDialog = ({ payment, onCompleted, onClose }) => {
                     next = data.status;
                     if (next === 'COMPLETED') {
                         stopped = true;
-                        onCompletedRef.current(data);
+                        onCompletedRef.current();
                         return;
                     }
                 }

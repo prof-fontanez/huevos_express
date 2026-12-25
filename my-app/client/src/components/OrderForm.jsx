@@ -156,21 +156,22 @@ const OrderForm = () => {
         setErrors((prev) => ({ ...prev, [name]: '' }));
     };
 
-    // Emails the order to the business. The payment goes in the message so that it
-    // shows up without changing the EmailJS template.
-    const sendOrderEmail = (order, orderTotal, paymentText) => {
-        const fullAddress = `${order.address}, ${order.city}, PR ${order.zip}`;
+    // Emails a pay-on-delivery order to the business. The payment goes in the message
+    // so that it shows up without changing the EmailJS template.
+    // The server emails ATH Móvil orders (server/utils/orderEmail.js).
+    const sendOrderEmail = () => {
+        const fullAddress = `${formData.address}, ${formData.city}, PR ${formData.zip}`;
         const googleMapsLink = `https://www.google.com/maps?q=${encodeURIComponent(fullAddress)}`;
         const message = [
-            order.message,
-            orderTotal !== null && `Total: $${orderTotal.toFixed(2)}`,
-            `Pago: ${paymentText}`,
+            formData.message,
+            total !== null && `Total: $${total.toFixed(2)}`,
+            'Pago: al recibir',
         ].filter(Boolean).join('\n');
 
         return emailjs.send(
             'service_ftvabkw',
             'template_0wvhq0f',
-            { ...order, message, googleMapsLink },
+            { ...formData, message, googleMapsLink },
             'Zvmp-FaoqlRvuxVVp'
         );
     };
@@ -185,7 +186,7 @@ const OrderForm = () => {
 
     const submitPayOnDelivery = async () => {
         try {
-            await sendOrderEmail(formData, total, 'al recibir');
+            await sendOrderEmail();
         } catch (error) {
             console.error('Email error:', error);
             alert('Failed to send order. Please try again.');
@@ -239,14 +240,9 @@ const OrderForm = () => {
         setSubmitting(false);
     };
 
-    const handlePaid = ({ referenceNumber }) => {
-        const { order, total: paidTotal } = payment;
+    const handlePaid = () => {
         storePayment(null);
         setPayment(null);
-        // The server already texted the paid order to the business, so an email
-        // problem must not make the customer think that the payment failed.
-        sendOrderEmail(order, paidTotal, `PAGADO con ATH Móvil. Ref. ${referenceNumber}`)
-            .catch((error) => console.error('Email error:', error));
         finishOrder();
     };
 

@@ -59,7 +59,7 @@ async function fillOrder(page: Page) {
   await page.getByLabel('Mensaje (opcional)').fill('Mensaje de prueba');
 }
 
-test('pays with ATH Móvil, then emails the order as paid', async ({ page }) => {
+test('pays with ATH Móvil and leaves the email and text to the server', async ({ page }) => {
   const api = await mockApi(page);
   await fillOrder(page);
   await page.getByLabel('ATH Móvil', { exact: true }).check();
@@ -67,13 +67,11 @@ test('pays with ATH Móvil, then emails the order as paid', async ({ page }) => 
 
   await expect(waitingDialog(page)).toContainText('$54.00');
   expect(api.created[0]).toMatchObject({ athPhone: '(787) 123-4567', expectedTotal: 54 });
-  expect(api.emails).toHaveLength(0); // nothing is sent before it is paid
 
   api.status = 'COMPLETED';
   await expect(page.getByText(CONFIRMATION)).toBeVisible();
-  await expect.poll(() => api.emails.length).toBe(1);
-  expect(api.emails[0].message).toContain('PAGADO con ATH Móvil. Ref. ref-1');
-  expect(api.sms).toBe(0); // the server texts paid orders
+  expect(api.emails).toHaveLength(0);
+  expect(api.sms).toBe(0);
 });
 
 test('high priority adds one charge per order', async ({ page }) => {
@@ -111,8 +109,6 @@ test('a reload while waiting does not lose the payment', async ({ page }) => {
   await expect(waitingDialog(page)).toBeVisible();
   api.status = 'COMPLETED';
   await expect(page.getByText(CONFIRMATION)).toBeVisible();
-  await expect.poll(() => api.emails.length).toBe(1);
-  expect(api.emails[0].name).toBe('Ana');
 });
 
 test('cancelling returns to the filled form', async ({ page }) => {

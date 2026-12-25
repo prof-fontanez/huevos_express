@@ -24,8 +24,8 @@ const Ticker = () => {
         // Initial fetch
         fetchAnnouncements();
 
-        // Set up polling (e.g., fetch every 10 seconds)
-        const intervalId = setInterval(fetchAnnouncements, 10000); // 10 seconds
+        // The server reads them from Google Sheets once a minute at most
+        const intervalId = setInterval(fetchAnnouncements, 60 * 1000);
 
         // Clean up the interval when the component is unmounted
         return () => clearInterval(intervalId);

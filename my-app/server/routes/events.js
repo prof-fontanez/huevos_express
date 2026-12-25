@@ -1,4 +1,5 @@
 import express from 'express';
+import { cached } from '../utils/cached.js';
 import { getSheetsClient } from '../utils/googleSheetsClient.js';
 import dayjs from 'dayjs';
 
@@ -42,33 +43,38 @@ const expandRecurringEvents = (event) => {
     return events;
 };
 
+// Google Sheets is read once a minute at most
+const getEvents = cached(60 * 1000, async () => {
+    const sheets = await getSheetsClient();
+
+    const spreadsheetId = '1_mHzDxZghiIUDjPw1MIBu9VbZE0qj9nPm7aiUMjCagg';
+    const range = 'eventos!A2:G';
+
+    const response = await sheets.spreadsheets.values.get({
+        spreadsheetId,
+        range,
+    });
+
+    const rows = response.data.values || [];
+
+    return rows
+        .filter(row => row.length >= 3)
+        .flatMap(([date, time, activity = '', location, recurring = 'N', recurring_count = '0', interval = '']) => {
+            return expandRecurringEvents({
+                date,
+                time,
+                activity,
+                location,
+                recurring: recurring.trim().toUpperCase(),
+                recurring_count: parseInt(recurring_count, 10) || 0,
+                interval: interval.trim().toUpperCase(),
+            });
+        });
+});
+
 router.get('/', async (req, res) => {
     try {
-        const sheets = await getSheetsClient();
-
-        const spreadsheetId = '1_mHzDxZghiIUDjPw1MIBu9VbZE0qj9nPm7aiUMjCagg';
-        const range = 'eventos!A2:G';
-
-        const response = await sheets.spreadsheets.values.get({
-            spreadsheetId,
-            range,
-        });
-
-        const rows = response.data.values || [];
-
-        const events = rows
-            .filter(row => row.length >= 3)
-            .flatMap(([date, time, activity = '', location, recurring = 'N', recurring_count = '0', interval = '']) => {
-                return expandRecurringEvents({
-                    date,
-                    time,
-                    activity,
-                    location,
-                    recurring: recurring.trim().toUpperCase(),
-                    recurring_count: parseInt(recurring_count, 10) || 0,
-                    interval: interval.trim().toUpperCase(),
-                });
-            });
+        const events = await getEvents();
 
         res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
         res.set('Pragma', 'no-cache');

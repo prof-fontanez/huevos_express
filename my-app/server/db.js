@@ -19,12 +19,27 @@ const decrypt = (encryptedText) => {
     return decrypted;
 };
 
+// Pasting a certificate into a form can add quotes or lose its line breaks.
+// Returns it clean, or null if it is not the certificate of an authority.
+const parseCertificate = (text) => {
+    const body = text.match(/BEGIN CERTIFICATE-----(.*?)-----END/s)?.[1].replace(/\\[rn]|[^A-Za-z0-9+/=]/g, '');
+    if (!body) return null;
+    try {
+        const pem = `-----BEGIN CERTIFICATE-----\n${body.match(/.{1,64}/g).join('\n')}\n-----END CERTIFICATE-----\n`;
+        return new crypto.X509Certificate(pem).ca ? pem : null;
+    } catch {
+        return null;
+    }
+};
+
 // DB_SSL_CA is the certificate (PEM) of the authority that signed the MySQL
 // server's own. With it, we only talk to that server. MySQL's automatic
 // certificates do not carry the host name, so the name is not checked.
-export const getSslOptions = (ca = process.env.DB_SSL_CA) => {
+export const getSslOptions = (value = process.env.DB_SSL_CA) => {
+    const ca = value && parseCertificate(value);
     if (ca) return { ca, rejectUnauthorized: true };
-    console.warn('DB_SSL_CA is missing: the identity of the database server is not verified');
+    console.warn('DB_SSL_CA is %s: the identity of the database server is not verified',
+        value ? 'not a valid authority certificate' : 'missing');
     return { rejectUnauthorized: false };
 };
 

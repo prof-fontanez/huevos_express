@@ -27,7 +27,7 @@ const AthMovilPaymentDialog = ({ payment, onCompleted, onClose }) => {
     const [cancelling, setCancelling] = useState(false);
     const [error, setError] = useState('');
     const onCompletedRef = useRef(onCompleted);
-    onCompletedRef.current = onCompleted;
+    useEffect(() => { onCompletedRef.current = onCompleted; }, [onCompleted]);
 
     const url = `${API_BASE_URL}/api/payments/ath-movil/${payment.id}`;
     const waiting = status === 'OPEN' || status === 'AUTHORIZING';

@@ -1,7 +1,7 @@
 import { Box, Typography } from '@mui/material';
 import EventCard from './EventCard';
 
-const MonthSection = ({ monthNum, monthData }) => {
+const MonthSection = ({ monthData }) => {
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
             <Typography

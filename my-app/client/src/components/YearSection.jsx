@@ -10,7 +10,7 @@ const YearSection = ({ year, months }) => {
             {Object.entries(months)
                 .sort(([monthA], [monthB]) => parseInt(monthA) - parseInt(monthB))
                 .map(([monthNum, monthData]) => (
-                    <MonthSection key={monthNum} monthNum={monthNum} monthData={monthData} />
+                    <MonthSection key={monthNum} monthData={monthData} />
                 ))}
         </Box>
     );

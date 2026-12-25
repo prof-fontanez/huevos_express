@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node server.js",
     "start:dev": "cross-env NODE_ENV=development node server.js",
+    "lint": "eslint . --max-warnings 0",
     "test": "node --test --test-force-exit"
   },
   "type": "module",
@@ -25,6 +26,9 @@
     "telnyx": "^2.0.0"
   },
   "devDependencies": {
-    "cross-env": "^7.0.3"
+    "@eslint/js": "^10.0.1",
+    "cross-env": "^7.0.3",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1"
   }
 }

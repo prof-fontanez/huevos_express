@@ -9,6 +9,7 @@ import announcementsRouter from './routes/announcements.js';
 import notifyRouter from './routes/notifications.js';
 import eventsRouter from './routes/events.js';
 import paymentsRouter from './routes/payments.js';
+import { reportProblem } from './utils/reportProblem.js';
 import { deleteOldPersonalData, resumePendingPayments } from './utils/athPayments.js';
 
 // ✅ Load environment variables early (only in development)
@@ -20,6 +21,13 @@ if (process.env.NODE_ENV !== 'production') {
   console.log('NODE_ENV:', process.env.NODE_ENV);
   console.log('Loaded env file:', envFile);
 }
+
+// An unexpected error stops the server, as it would without this. Render starts it again.
+process.on('uncaughtException', async (error) => {
+  console.error(error);
+  await reportProblem('The server stopped and has to start again', error);
+  process.exit(1);
+});
 
 const app = express();
 const PORT = process.env.PORT || 5000;

@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node server.js",
     "start:dev": "cross-env NODE_ENV=development node server.js",
+    "telegram:chats": "node scripts/telegramChats.js",
     "lint": "eslint . --max-warnings 0",
     "test": "node --test --test-force-exit"
   },
@@ -23,8 +24,7 @@
     "googleapis": "^148.0.0",
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.2",
-    "mysql2": "^3.27.0",
-    "telnyx": "^2.0.0"
+    "mysql2": "^3.27.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

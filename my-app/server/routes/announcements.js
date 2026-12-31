@@ -1,4 +1,5 @@
 import express from 'express';
+import { reportProblem } from '../utils/reportProblem.js';
 import { cached } from '../utils/cached.js';
 import { getSheetsClient } from '../utils/googleSheetsClient.js'; // shared auth logic
 
@@ -31,7 +32,7 @@ router.get('/', async (req, res) => {
 
     res.json({ announcements: messages });
   } catch (error) {
-    console.error('Error fetching announcements:', error.message);
+    reportProblem('Could not read the announcements', error);
     res.status(500).json({ announcements: [] });
   }
 });

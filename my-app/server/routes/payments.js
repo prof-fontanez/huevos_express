@@ -2,6 +2,8 @@
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { isConfigured } from '../utils/athMovil.js';
+import { orderAlert } from '../utils/orderAlert.js';
+import { reportProblem } from '../utils/reportProblem.js';
 import { cancel, create, getPayment, getPrices, track } from '../utils/athPayments.js';
 
 const router = express.Router();
@@ -75,7 +77,7 @@ router.get('/prices', readLimiter, async (req, res) => {
     try {
         res.json({ prices: await getPrices(), athMovil: isConfigured() });
     } catch (error) {
-        console.error('Error fetching order prices:', error.message);
+        reportProblem('Could not read the order prices', error);
         res.status(500).json({ message: 'Database error' });
     }
 });
@@ -110,7 +112,13 @@ router.post('/ath-movil', createLimiter, async (req, res) => {
         const id = await create({ order, athPhone, total, items });
         res.status(201).json({ id, total });
     } catch (error) {
-        console.error('Error creating ATH Móvil payment:', error.code ?? '', error.message);
+        if (error.rejected) {
+            // Usually a phone without ATH Móvil, which the customer can correct
+            console.error('ATH Móvil refused to start a payment:', error.code, error.message);
+        } else {
+            reportProblem('ATH Móvil payments cannot be started', error);
+            orderAlert.sendFailed(order, 'No se pudo iniciar el pago con ATH Móvil y no se cobró.');
+        }
         res.status(502).json({
             message: 'No se pudo iniciar el pago. Verifique que el teléfono esté registrado en ATH Móvil.',
         });
@@ -133,7 +141,7 @@ router.get('/ath-movil/:id', readLimiter, async (req, res) => {
     try {
         await sendStatus(res, req.params.id);
     } catch (error) {
-        console.error('Error reading ATH Móvil payment:', error.message);
+        reportProblem('Could not read a payment', error);
         res.status(500).json({ message: 'Database error' });
     }
 });
@@ -145,7 +153,7 @@ router.post('/ath-movil/:id/cancel', readLimiter, async (req, res) => {
         await cancel(req.params.id);
         await sendStatus(res, req.params.id);
     } catch (error) {
-        console.error('Error cancelling ATH Móvil payment:', error.message);
+        reportProblem('Could not cancel a payment', error);
         res.status(500).json({ message: 'Database error' });
     }
 });

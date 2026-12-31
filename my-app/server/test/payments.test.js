@@ -1,5 +1,5 @@
 // Runs the payment routes against a real MySQL and a fake ATH Móvil API.
-// Creates and drops its own database. Never contacts ATH Móvil or sends SMS or email.
+// Creates and drops its own database. Never contacts ATH Móvil or sends alerts or email.
 //
 //   TEST_DB_USER=root TEST_DB_PASSWORD=... npm test
 import { after, before, beforeEach, mock, test } from 'node:test';
@@ -63,9 +63,15 @@ const fakeEmailJs = http.createServer(async (req, res) => {
 const listen = (server) => new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`));
 });
+// The alert goes out after the email
+const waitForAlert = async () => {
+    for (let i = 0; i < 100 && !alerts.mock.callCount(); i += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(alerts.mock.callCount(), 1);
+    return alerts.mock.calls[0].arguments[0];
+};
 const calls = (name) => ath.calls.filter((call) => call.name === name);
 
-let root, api, apiServer, db, payments, sms;
+let root, api, apiServer, db, payments, alerts, failedAlerts;
 
 before(async () => {
     const key = crypto.randomBytes(32);
@@ -76,7 +82,6 @@ before(async () => {
         DB_HOST: host, DB_USER: user, DB_NAME: DB,
         ENCRYPTION_KEY: key.toString('hex'), DB_PASSWORD: `${iv.toString('hex')}:${encrypted}`,
         ATHM_BASE_URL: await listen(fakeAth), ATHM_PUBLIC_TOKEN: 'public', ATHM_POLL_MS: '20',
-        TELNYX_API_KEY: 'unused',
         EMAILJS_URL: await listen(fakeEmailJs), EMAILJS_PRIVATE_KEY: 'private', EMAILJS_RETRY_MS: '10',
     });
 
@@ -88,8 +93,9 @@ before(async () => {
     // Cents, to catch rounding errors, and one type without a price
     await root.query("UPDATE order_prices SET price = 18.10 WHERE item = 'Platos'; DELETE FROM order_prices WHERE item = 'Caja'");
 
-    const { orderSms } = await import('../utils/orderSms.js');
-    sms = mock.method(orderSms, 'send', async () => []);
+    const { orderAlert } = await import('../utils/orderAlert.js');
+    alerts = mock.method(orderAlert, 'send', async () => {});
+    failedAlerts = mock.method(orderAlert, 'sendFailed', async () => {});
     payments = await import('../utils/athPayments.js');
     db = (await import('../db.js')).default;
     const { default: router } = await import('../routes/payments.js');
@@ -115,7 +121,8 @@ let ip = 0;
 beforeEach(() => {
     ip += 1;
     ath = { ecommerceId: crypto.randomUUID(), status: 'OPEN', calls: [] };
-    sms.mock.resetCalls();
+    alerts.mock.resetCalls();
+    failedAlerts.mock.resetCalls();
     emails = [];
     emailFailures = 0;
 });
@@ -193,8 +200,7 @@ test('charges once after the customer confirms, and notifies the business once',
     assert.equal((await waitFor(body.id, 'COMPLETED')).referenceNumber, 'ref-1');
     assert.equal(calls('authorization').length, 1);
     assert.equal(calls('authorization')[0].auth, 'Bearer jwt');
-    assert.equal(sms.mock.callCount(), 1);
-    assert.match(sms.mock.calls[0].arguments[0], /PAGADA.*Ana, 3 Platos, \$54\.30.*ref-1/);
+    assert.equal(await waitForAlert(), 'Nueva orden PAGADA con ATH Móvil: 3 Platos, $54.30.\nRevisen el correo para ver los detalles.');
     const email = await waitForEmail();
     assert.equal(email.accessToken, 'private');
     assert.equal(email.template_params.name, 'Ana');
@@ -239,6 +245,13 @@ test('refuses bad orders without contacting ATH Móvil', async () => {
 test('reports a refused payment request', async () => {
     ath.createError = 'BTRA_0001';
     assert.equal((await start()).code, 502);
+    assert.equal(failedAlerts.mock.callCount(), 0); // the customer can correct the phone
+});
+
+test('alerts the business when ATH Móvil is not working', async () => {
+    ath.createError = 'BTRA_9999';
+    assert.equal((await start()).code, 502);
+    assert.equal(failedAlerts.mock.calls[0].arguments[0].name, 'Ana');
 });
 
 test('concurrent callers authorize only once', async () => {
@@ -249,8 +262,8 @@ test('concurrent callers authorize only once', async () => {
     await Promise.all([other.track(body.id), payments.track(body.id)]);
     await waitFor(body.id, 'COMPLETED');
     assert.equal(calls('authorization').length, 1);
-    assert.equal(sms.mock.callCount(), 1);
     await waitForEmail();
+    await waitForAlert();
 });
 
 test('a lost authorization response is looked up, not retried', async () => {
@@ -260,29 +273,34 @@ test('a lost authorization response is looked up, not retried', async () => {
     assert.equal(calls('authorization').length, 1);
 });
 
-test('emails a paid order even if EmailJS fails at first and texts fail', async () => {
+test('emails a paid order even if EmailJS fails at first', async () => {
     emailFailures = 2;
-    sms.mock.mockImplementationOnce(async () => [{ status: 'error' }]);
     const { body } = await start();
     ath.status = 'CONFIRM';
     await waitFor(body.id, 'COMPLETED');
     await waitForEmail();
 });
 
-test('a payment still completes if EmailJS is down', async () => {
+test('a payment still completes if EmailJS is down, and the alert says so', async () => {
     emailFailures = 99;
-    const { body } = await start();
+    const { body } = await start({ priority: 'alta' }, { expectedTotal: 74.3 });
     ath.status = 'CONFIRM';
     await waitFor(body.id, 'COMPLETED');
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    const alert = await waitForAlert();
     assert.equal(emailFailures, 96); // three attempts
+    assert.match(alert, /Prioridad alta\.\nOJO: el correo no se pudo enviar/);
+    assert.match(alert, /Nombre: Ana\nTeléfono: 787\nCorreo: a@b\.co$/);
 });
 
 test('a refused charge fails', async () => {
     const { body } = await start();
     Object.assign(ath, { authorizeError: 'BTRA_0004', status: 'CONFIRM' });
     await waitFor(body.id, 'FAILED');
-    assert.equal(sms.mock.callCount(), 0);
+    assert.equal(failedAlerts.mock.callCount(), 1);
+    const [customer, reason] = failedAlerts.mock.calls[0].arguments;
+    assert.equal(customer.name, 'Ana');
+    assert.match(reason, /no aprobó el pago.*3 Platos, \$54\.30/);
+    assert.equal(alerts.mock.callCount(), 0);
     assert.equal(emails.length, 0);
 });
 
@@ -293,7 +311,7 @@ test('an uncertain charge ends in review, never a second charge', async () => {
     await db.query('UPDATE ath_payments SET created_at = NOW() - INTERVAL 16 MINUTE WHERE id = ?', [body.id]);
     await waitFor(body.id, 'REVIEW');
     assert.equal(calls('authorization').length, 1);
-    assert.match(sms.mock.calls[0].arguments[0], /Verifica en ATH Business/);
+    assert.match(await waitForAlert(), /Verifiquen en ATH Business[^]*Teléfono: 787/);
     assert.match((await waitForEmail()).template_params.message, /PENDIENTE DE CONFIRMAR/);
 });
 

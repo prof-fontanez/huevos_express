@@ -37,7 +37,7 @@ router.post('/', perCustomerLimiter, totalLimiter, async (req, res) => {
 router.post('/failed', perCustomerLimiter, totalLimiter, async (req, res) => {
   const { name, phone, email } = req.body ?? {};
   const isValid = [name, phone, email].every((value) => typeof value === 'string' && value.trim() && value.length <= 200)
-    && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    && /^[^\s@]+@[^\s@]+$/.test(email);
   if (!isValid) return res.status(400).json({ ok: false });
 
   reportProblem('A pay-on-delivery order could not be emailed');

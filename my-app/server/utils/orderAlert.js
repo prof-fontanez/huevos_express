@@ -1,40 +1,38 @@
 // server/utils/orderAlert.js
-// Tells the business about an order on Telegram. Messages carry no customer data.
-const token = () => process.env.TELEGRAM_BOT_TOKEN?.trim();
+// Tells the business about orders on Telegram. Customer data is only included
+// when someone has to contact the customer.
+import { isConfigured, sendMessage } from './telegram.js';
+import { reportProblem } from './reportProblem.js';
 
-// TELEGRAM_CHAT_IDS="111, 222" -> ['111', '222']
-export const getChatIds = () => (process.env.TELEGRAM_CHAT_IDS ?? '')
-    .split(',')
-    .map((id) => id.trim())
-    .filter(Boolean);
+const REPEAT_MS = 30 * 60 * 1000;
+const lastFailure = new Map(); // phone, or email without one -> time
 
-// The address has the token in it, so it must never be logged.
-export async function callTelegram(method, params) {
-    const response = await fetch(`https://api.telegram.org/bot${token()}/${method}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(params),
-        signal: AbortSignal.timeout(10000),
-    });
-    const { ok, result, description } = await response.json();
-    if (!ok) throw new Error(description);
-    return result;
-}
+// Customers write these, so nothing in them can become a link
+export const contactInfo = ({ name, phone, email }) => [
+    `Nombre: ${name.replace(/[^\p{L}\p{M}'-]+/gu, ' ').trim().slice(0, 80)}`,
+    `Teléfono: ${phone.replace(/[^\d+() -]/g, '').slice(0, 20)}`,
+    `Correo: ${email.replace(/\s/g, '').slice(0, 100)}`,
+].join('\n');
 
-// Never throws: the order is already in.
+// Never throws: the order does not depend on the alert.
 async function send(text) {
-    const chatIds = getChatIds();
-    if (!token() || !chatIds.length) {
+    const chatIds = process.env.TELEGRAM_CHAT_IDS;
+    if (!isConfigured(chatIds)) {
         console.error('TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_IDS is missing: no order alerts are sent');
-        return;
+    } else if (!(await sendMessage(chatIds, text))) {
+        await reportProblem('An order alert did not reach everyone on Telegram');
     }
-    await Promise.all(chatIds.map(async (id) => {
-        try {
-            await callTelegram('sendMessage', { chat_id: id, text });
-        } catch (error) {
-            console.error('Telegram alert to %s failed:', id, error.message);
-        }
-    }));
 }
 
-export const orderAlert = { send };
+// Customers often try again right away, so each one is reported once
+async function sendFailed(customer, reason) {
+    const now = Date.now();
+    lastFailure.forEach((time, key) => { if (now - time > REPEAT_MS) lastFailure.delete(key); });
+    const customerKey = customer.phone.replace(/\D/g, '') || customer.email;
+    if (lastFailure.has(customerKey)) return;
+    lastFailure.set(customerKey, now);
+    await orderAlert.send(`Orden FALLIDA. ${reason}\n`
+        + `Si no llega otra orden de este cliente, contáctenlo:\n${contactInfo(customer)}`);
+}
+
+export const orderAlert = { send, sendFailed };

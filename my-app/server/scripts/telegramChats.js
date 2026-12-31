@@ -1,7 +1,7 @@
 // Lists who wrote to the Telegram bot in the last 24 hours, to fill in
-// TELEGRAM_CHAT_IDS. Usage: npm run telegram:chats
+// TELEGRAM_CHAT_IDS and TELEGRAM_ADMIN_CHAT_IDS. Usage: npm run telegram:chats
 import dotenv from 'dotenv';
-import { callTelegram } from '../utils/orderAlert.js';
+import { callTelegram } from '../utils/telegram.js';
 
 dotenv.config({ path: '.env.development', quiet: true });
 

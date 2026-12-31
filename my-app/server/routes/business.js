@@ -1,6 +1,7 @@
 import express from 'express';
 import axios from 'axios';
 import { rateLimit } from 'express-rate-limit';
+import { reportProblem } from '../utils/reportProblem.js';
 
 const router = express.Router();
 
@@ -82,7 +83,7 @@ router.get('/', placesLimiter, async (req, res) => {
       res.status(404).json({ error: 'Business hours not available' });
     }
   } catch (error) {
-    console.error('Error fetching business hours:', error.response?.data || error.message);
+    reportProblem('Could not read the hours and reviews from Google', error);
     res.status(500).json({ error: 'Failed to fetch business hours' });
   }
 });

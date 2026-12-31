@@ -62,8 +62,9 @@ Environment files are in `.gitignore`. In production, the variables are set in V
 | `GOOGLE_CREDENTIALS_JSON` | Google Sheets |
 | `ATHM_PUBLIC_TOKEN` | ATH Móvil. Without it, the form only offers pay on delivery |
 | `EMAILJS_PRIVATE_KEY` | Emails for orders paid with ATH Móvil |
-| `TELEGRAM_BOT_TOKEN` | Telegram bot that alerts the business about each order |
-| `TELEGRAM_CHAT_IDS` | Who gets the alerts, separated by commas. Each person opens the bot and presses Start; then `npm run telegram:chats` lists the IDs. Without it, no alerts are sent |
+| `TELEGRAM_BOT_TOKEN` | Telegram bot that sends the alerts |
+| `TELEGRAM_CHAT_IDS` | Who gets the order alerts, separated by commas. Each person opens the bot and presses Start; then `npm run telegram:chats` lists the IDs. Without it, no order alerts are sent |
+| `TELEGRAM_ADMIN_CHAT_IDS` | Who gets the technical problems, at most once an hour for each kind |
 | `PORT` | Optional. The default is 5000 |
 
 ## Project Structure

@@ -1,6 +1,7 @@
 import express from 'express';
 import { cached } from '../utils/cached.js';
 import { getSheetsClient } from '../utils/googleSheetsClient.js';
+import { reportProblem } from '../utils/reportProblem.js';
 import dayjs from 'dayjs';
 
 const router = express.Router();
@@ -86,7 +87,7 @@ router.get('/', async (req, res) => {
         return res.json({ events });
 
     } catch (error) {
-        console.error('Error fetching events:', error.message);
+        reportProblem('Could not read the calendar', error);
         res.status(500).json({ events: [] });
     }
 });

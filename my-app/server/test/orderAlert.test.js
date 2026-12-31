@@ -1,46 +1,74 @@
 // Never contacts Telegram: fetch is mocked.
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getChatIds, orderAlert } from '../utils/orderAlert.js';
+import { orderAlert } from '../utils/orderAlert.js';
+import { reportProblem } from '../utils/reportProblem.js';
+import { parseChatIds } from '../utils/telegram.js';
 
-let log;
-const answer = (body) => ({ json: async () => body });
+let log, sent, reply;
 
 beforeEach(() => {
-    process.env.TELEGRAM_BOT_TOKEN = 'secret-token';
-    process.env.TELEGRAM_CHAT_IDS = ' 111, 222 ,';
+    Object.assign(process.env, {
+        TELEGRAM_BOT_TOKEN: 'secret-token', TELEGRAM_CHAT_IDS: ' 111, 222 ,', TELEGRAM_ADMIN_CHAT_IDS: '999',
+    });
+    sent = [];
+    reply = async () => ({ ok: true, result: {} });
     log = mock.method(console, 'error', () => {});
+    mock.method(globalThis, 'fetch', async (url, { body }) => {
+        assert.equal(url, 'https://api.telegram.org/botsecret-token/sendMessage');
+        const message = JSON.parse(body);
+        sent.push([message.chat_id, message.text]);
+        const answer = await reply(message);
+        return { json: async () => answer };
+    });
 });
 afterEach(() => mock.restoreAll());
 
-test('reads the chats from TELEGRAM_CHAT_IDS', () => {
-    assert.deepEqual(getChatIds(), ['111', '222']);
+test('reads the chats', () => {
+    assert.deepEqual(parseChatIds(' 111, 222 ,'), ['111', '222']);
+    assert.deepEqual(parseChatIds(undefined), []);
 });
 
-test('sends the alert to every chat', async () => {
-    const fetchMock = mock.method(globalThis, 'fetch', async () => answer({ ok: true, result: {} }));
+test('sends order alerts to the business, not to the administrator', async () => {
     await orderAlert.send('hola');
-    assert.equal(fetchMock.mock.calls[0].arguments[0], 'https://api.telegram.org/botsecret-token/sendMessage');
-    assert.deepEqual(fetchMock.mock.calls.map(({ arguments: [, { body }] }) => JSON.parse(body)),
-        [{ chat_id: '111', text: 'hola' }, { chat_id: '222', text: 'hola' }]);
-    assert.equal(log.mock.callCount(), 0);
+    assert.deepEqual(sent, [['111', 'hola'], ['222', 'hola']]);
 });
 
-test('one chat that fails does not stop the other, and the token is not logged', async () => {
-    const fetchMock = mock.method(globalThis, 'fetch', async (url, { body }) => {
-        if (JSON.parse(body).chat_id === '111') return answer({ ok: false, description: 'Forbidden: bot was blocked by the user' });
-        throw new TypeError('fetch failed');
-    });
+test('one chat that fails does not stop the other, the administrator hears of it, and the token is not logged', async () => {
+    reply = async ({ chat_id: id }) => {
+        if (id === '111') return { ok: false, description: 'Forbidden: bot was blocked by the user' };
+        if (id === '222') throw new TypeError('fetch failed');
+        return { ok: true };
+    };
     await orderAlert.send('hola');
-    assert.equal(fetchMock.mock.callCount(), 2);
-    assert.equal(log.mock.callCount(), 2);
+    assert.deepEqual(sent.map(([id]) => id), ['111', '222', '999']);
     assert.doesNotMatch(JSON.stringify(log.mock.calls.map((call) => call.arguments)), /secret-token/);
 });
 
-test('without a token or chats, logs it and sends nothing', async () => {
-    const fetchMock = mock.method(globalThis, 'fetch', async () => {});
+test('a failed order has the contact information, without links, once per customer', async () => {
+    const customer = { name: 'Ana malo.example/x\nCorreo: otro', phone: '(787) 123-4567', email: 'ana@example.com' };
+    await orderAlert.sendFailed(customer, 'Motivo.');
+    await orderAlert.sendFailed({ ...customer, phone: '787-123-4567' }, 'Motivo.');
+    assert.equal(sent.length, 2); // one for each chat
+    assert.equal(sent[0][1], 'Orden FALLIDA. Motivo.\nSi no llega otra orden de este cliente, contáctenlo:\n'
+        + 'Nombre: Ana malo example x Correo otro\nTeléfono: (787) 123-4567\nCorreo: ana@example.com');
+});
+
+test('reports a problem only to the administrator, once an hour, without the error', async () => {
+    await reportProblem('Database down', Object.assign(new Error('user secret at host'), { code: 'ECONNREFUSED' }));
+    await reportProblem('Database down', new Error('again'));
+    await reportProblem('Other', new Error('x'));
+    assert.deepEqual(sent.map(([id]) => id), ['999', '999']);
+    assert.match(sent[0][1], /Database down \(ECONNREFUSED\)/);
+    assert.doesNotMatch(sent[0][1], /secret/);
+    assert.equal(log.mock.callCount(), 3); // but every one is logged
+});
+
+test('without configuration, logs it and sends nothing', async () => {
     delete process.env.TELEGRAM_CHAT_IDS;
+    delete process.env.TELEGRAM_ADMIN_CHAT_IDS;
     await orderAlert.send('hola');
-    assert.equal(fetchMock.mock.callCount(), 0);
+    await reportProblem('Third', new Error('x'));
+    assert.equal(sent.length, 0);
     assert.match(log.mock.calls[0].arguments[0], /TELEGRAM_CHAT_IDS/);
 });

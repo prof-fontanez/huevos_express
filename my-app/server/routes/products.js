@@ -3,6 +3,7 @@ import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import db from '../db.js';
 import { authenticateToken } from '../middleware/authMiddleware.js';
+import { reportProblem } from '../utils/reportProblem.js';
 import requireAdmin from '../middleware/requireAdmin.js';
 
 const router = express.Router();
@@ -29,7 +30,7 @@ router.get('/', readLimiter, async (req, res) => {
         const [rows] = await db.execute('SELECT * FROM products');
         res.json(rows);
     } catch (error) {
-        console.error('Error fetching products:', error.message, error.stack);
+        reportProblem('Could not read the products', error);
         res.status(500).json({ success: false, message: 'Database error' });
     }
 });
@@ -51,7 +52,7 @@ router.get('/products-with-price', readLimiter, async (req, res) => {
         const [rows] = await db.execute('SELECT * FROM products WHERE price != \'\'');
         res.json(rows);
     } catch (error) {
-        console.error('Error fetching products with prices:', error.message, error.stack);
+        reportProblem('Could not read the products', error);
         res.status(500).json({ success: false, message: 'Database error' });
     }
 });
@@ -85,7 +86,7 @@ router.put('/:id', writeLimiter, authenticateToken, requireAdmin, async (req, re
         );
         res.json({ success: true, affectedRows: result.affectedRows });
     } catch (error) {
-        console.error('Error updating product:', error);
+        reportProblem('Could not save a product', error);
         res.status(500).json({ success: false, message: 'Database error' });
     }
 });
@@ -105,7 +106,7 @@ router.post('/', writeLimiter, authenticateToken, requireAdmin, async (req, res)
         );
         res.status(201).json({ success: true, insertId: result.insertId });
     } catch (error) {
-        console.error('Error creating product:', error);
+        reportProblem('Could not save a product', error);
         res.status(500).json({ success: false, message: 'Database error' });
     }
 });
@@ -121,7 +122,7 @@ router.delete('/:id', writeLimiter, authenticateToken, requireAdmin, async (req,
         );
         res.json({ success: true, affectedRows: result.affectedRows });
     } catch (error) {
-        console.error('Error deleting product:', error);
+        reportProblem('Could not delete a product', error);
         res.status(500).json({ success: false, message: 'Database error' });
     }
 });

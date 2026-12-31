@@ -14,7 +14,8 @@ import crypto from 'crypto';
 import db from '../db.js';
 import * as athMovil from './athMovil.js';
 import * as orderEmail from './orderEmail.js';
-import { orderAlert } from './orderAlert.js';
+import { contactInfo, orderAlert } from './orderAlert.js';
+import { reportProblem } from './reportProblem.js';
 
 const POLL_MS = Number(process.env.ATHM_POLL_MS) || 3000;
 const GIVE_UP_MINUTES = 15; // ATH Móvil expires payments after 10
@@ -52,21 +53,31 @@ async function transition(id, from, to, referenceNumber = null) {
     return result.affectedRows === 1;
 }
 
-// Emails the order, and then alerts the business. The alert has no customer data,
-// so it says when the email that has it could not be sent.
-async function notifyBusiness(payment, { emailText, alertText }) {
-    const order = typeof payment.order_data === 'string'
-        ? JSON.parse(payment.order_data)
-        : payment.order_data;
+const getOrder = ({ order_data: data }) => (typeof data === 'string' ? JSON.parse(data) : data);
+const summary = (order, payment) => `${order.qty} ${order.type}, $${payment.total}`;
+
+// Emails the order, and then alerts the business. The alert has the customer's
+// contact information only if someone needs to call.
+async function notifyBusiness(payment, { emailText, alertText, contact = false }) {
+    const order = getOrder(payment);
     const emailed = await orderEmail.sendOrderEmail(order, payment.total, emailText);
+    if (!emailed) reportProblem('A paid order could not be emailed');
 
     await orderAlert.send([
-        `${alertText}: ${order.qty} ${order.type}, $${payment.total}.`,
+        `${alertText}: ${summary(order, payment)}.`,
         order.priority === 'alta' && 'Prioridad alta.',
         emailed
-            ? 'Los detalles están en el correo.'
-            : `OJO: el correo no se pudo enviar. Avísale al administrador de la página. Orden ${payment.id}`,
+            ? 'Revisen el correo para ver los detalles.'
+            : 'OJO: el correo no se pudo enviar. Contacten al cliente para coordinar la entrega.',
+        (contact || !emailed) && contactInfo(order),
     ].filter(Boolean).join('\n'));
+}
+
+async function fail(payment) {
+    if (await transition(payment.id, ['AUTHORIZING'], 'FAILED')) {
+        const order = getOrder(payment);
+        await orderAlert.sendFailed(order, `ATH Móvil no aprobó el pago y no se cobró: ${summary(order, payment)}.`);
+    }
 }
 
 async function complete(payment, referenceNumber) {
@@ -92,7 +103,7 @@ async function authorize(payment) {
 
         const { ecommerceStatus, referenceNumber } = await athMovil.findPayment(payment.ecommerce_id);
         if (ecommerceStatus === 'COMPLETED') await complete(payment, referenceNumber);
-        else await transition(payment.id, ['AUTHORIZING'], 'FAILED');
+        else await fail(payment);
     }
 }
 
@@ -100,10 +111,12 @@ async function giveUp(payment) {
     if (payment.status === 'OPEN') {
         await cancel(payment.id);
     } else if (await transition(payment.id, ['AUTHORIZING'], 'REVIEW')) {
+        reportProblem('ATH Móvil did not say whether an order was charged');
         await notifyBusiness(payment, {
             // The customer gets a copy of this email
             emailText: 'ATH Móvil, PENDIENTE DE CONFIRMAR. No pague otra vez; nos comunicaremos con usted.',
-            alertText: 'Verifica en ATH Business si se cobró esta orden',
+            alertText: 'Verifiquen en ATH Business si se cobró esta orden',
+            contact: true,
         });
     }
 }
@@ -131,7 +144,7 @@ async function advance(id) {
         if (Number(remote.total) === Number(payment.total)) {
             await authorize(payment);
         } else {
-            console.error('ATH Móvil total mismatch (%s): %s vs %s', id, remote.total, payment.total);
+            reportProblem('ATH Móvil has a different total for an order', `${id}: ${remote.total} vs ${payment.total}`);
             await cancel(id);
         }
     }
@@ -144,6 +157,7 @@ export async function track(id) {
     if (tracked.has(id)) return;
     tracked.add(id);
 
+    let failures = 0;
     const stopAt = Date.now() + (GIVE_UP_MINUTES + 5) * 60 * 1000;
     try {
         while (Date.now() < stopAt) {
@@ -153,6 +167,8 @@ export async function track(id) {
                 if (!payment || !PENDING.includes(payment.status)) return;
             } catch (error) {
                 console.error('ATH Móvil payment check failed (%s):', id, error.message);
+                failures += 1; // one alone is usually a brief network problem
+                if (failures === 5) reportProblem('Payments cannot be checked', error);
             }
             await sleep(POLL_MS);
         }
@@ -173,7 +189,7 @@ export async function resumePendingPayments() {
         );
         rows.forEach(({ id }) => track(id));
     } catch (error) {
-        console.error('Could not resume ATH Móvil payments:', error.message);
+        reportProblem('Could not resume ATH Móvil payments', error);
     }
 }
 
@@ -193,7 +209,7 @@ export async function deleteOldPersonalData() {
         );
         if (affectedRows) console.log('Deleted the personal data of %d old payments', affectedRows);
     } catch (error) {
-        console.error('Could not delete old personal data:', error.message);
+        reportProblem('Could not delete old personal data', error);
     }
 }
 

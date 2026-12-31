@@ -15,6 +15,8 @@ async function mockApi(page: Page, { athMovil = true, available = true } = {}) {
     created: [] as any[],
     emails: [] as any[],
     alerts: 0,
+    failed: [] as unknown[],
+    emailDown: false,
   };
 
   await page.route('**/api/payments/prices', (route) =>
@@ -36,7 +38,12 @@ async function mockApi(page: Page, { athMovil = true, available = true } = {}) {
     api.alerts += 1;
     return route.fulfill({ json: { results: [] } });
   });
+  await page.route('**/api/notify-order/failed', (route) => {
+    api.failed.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ok: true } });
+  });
   await page.route('https://api.emailjs.com/**', (route) => {
+    if (api.emailDown) return route.fulfill({ status: 500, body: 'Error' });
     api.emails.push(route.request().postDataJSON().template_params);
     return route.fulfill({ body: 'OK' });
   });
@@ -98,6 +105,18 @@ test('pay on delivery emails the order with the total', async ({ page }) => {
   expect(api.emails[0].business).toBe('Café');
   expect(api.emails[0].message).toBe('Mensaje de prueba\nTotal: $54.00\nPago: al recibir');
   await expect.poll(() => api.alerts).toBe(1);
+});
+
+test('an order that cannot be emailed is reported, and stays in the form', async ({ page }) => {
+  const api = await mockApi(page);
+  api.emailDown = true;
+  page.on('dialog', (dialog) => dialog.accept());
+  await fillOrder(page);
+  await page.getByLabel('Pagar al recibir').check();
+  await ordenar(page).click();
+  await expect.poll(() => api.failed).toEqual([{ name: 'Ana', phone: '(787) 123-4567', email: 'ana@example.com' }]);
+  await expect(page.getByRole('textbox', { name: 'Nombre', exact: true })).toHaveValue('Ana');
+  expect(api.alerts).toBe(0);
 });
 
 test('a home order needs no business, and the map link has the address', async ({ page }) => {

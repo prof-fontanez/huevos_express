@@ -23,7 +23,7 @@ const sections = [
         list: [
             'EmailJS envía los correos de los pedidos.',
             'ATH Móvil procesa los pagos.',
-            'Telegram avisa al negocio cuando llega un pedido, sin incluir sus datos personales.',
+            'Telegram avisa al negocio sobre los pedidos. Solo recibe su nombre, teléfono y correo electrónico si hubo un problema con su pedido y tenemos que comunicarnos con usted.',
             'Vercel, Render y Kamatera alojan la página, el servidor y la base de datos.',
             'Google muestra el mapa y las reseñas, y mide las visitas y los anuncios.',
         ],
@@ -40,7 +40,7 @@ const sections = [
         text: [
             'Los pedidos con ATH Móvil se guardan en nuestra base de datos. A los 90 días borramos de ella su nombre, negocio, dirección, teléfono, correo electrónico y mensaje. Solo conservamos lo que se pidió, el total, las fechas, el estado del pago y sus números de referencia.',
             'También guardamos copias de seguridad cifradas de la base de datos en Google Drive. Cada copia se borra a los 30 días, así que sus datos pueden seguir en ellas hasta un mes más.',
-            'Todos los pedidos también nos llegan por correo electrónico. Conservamos esos correos mientras los necesitemos para atenderle y para los registros del negocio.',
+            'Todos los pedidos también nos llegan por correo electrónico. Conservamos esos correos, y los avisos de Telegram sobre pedidos con problemas, mientras los necesitemos para atenderle y para los registros del negocio.',
         ],
     },
     {

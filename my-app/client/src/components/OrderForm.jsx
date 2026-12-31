@@ -214,6 +214,13 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
             await sendOrderEmail();
         } catch (error) {
             console.error('Email error:', error);
+            // So that the business can call the customer
+            const { name, phone, email } = formData;
+            fetch(`${API_BASE_URL}/api/notify-order/failed`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, phone, email }),
+            }).catch((err) => console.error('Failed order not reported:', err));
             alert('No se pudo enviar la orden. Intente de nuevo.');
             return;
         }

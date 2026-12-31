@@ -2,6 +2,7 @@ import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { reportProblem } from '../utils/reportProblem.js';
 import db from '../db.js';
 
 const router = express.Router();
@@ -55,7 +56,7 @@ router.post('/login', loginLimiter, async (req, res) => {
             is_admin: !!user.is_admin,
         });
     } catch (error) {
-        console.error('Login error:', error);
+        reportProblem('Nobody can log in', error);
         res.status(500).json({ success: false, message: 'Server error' });
     }
 });

@@ -12,7 +12,7 @@ before(async () => {
     child = spawn(process.execPath, [fileURLToPath(new URL('../server.js', import.meta.url))], {
         env: {
             PATH: process.env.PATH, SystemRoot: process.env.SystemRoot,
-            NODE_ENV: 'production', PORT, JWT_SECRET: 'test', TELNYX_API_KEY: 'unused', GOOGLE_CREDENTIALS_JSON: '{}',
+            NODE_ENV: 'production', PORT, JWT_SECRET: 'test', GOOGLE_CREDENTIALS_JSON: '{}',
             ENCRYPTION_KEY: '00'.repeat(32), DB_PASSWORD: `${'00'.repeat(16)}:36446e44fc71357b37fcf756956a4b2b`,
         },
     });

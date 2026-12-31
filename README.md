@@ -15,7 +15,7 @@ Website for Huevos Express PR, a local egg delivery business in Toa Baja, Puerto
 **Server** (`my-app/server`)
 - **Node.js** with Express 5
 - **MySQL** for products, prices, payments and admin users
-- **ATH Móvil** for payments and **Telnyx** for text messages
+- **ATH Móvil** for payments and **Telegram** for order alerts
 - **Google Places** for hours and reviews, and **Google Sheets** for events and announcements
 
 ## Running Locally
@@ -62,8 +62,8 @@ Environment files are in `.gitignore`. In production, the variables are set in V
 | `GOOGLE_CREDENTIALS_JSON` | Google Sheets |
 | `ATHM_PUBLIC_TOKEN` | ATH Móvil. Without it, the form only offers pay on delivery |
 | `EMAILJS_PRIVATE_KEY` | Emails for orders paid with ATH Móvil |
-| `TELNYX_API_KEY`, `TELNYX_PHONE_NUMBER` | Text messages |
-| `ORDER_SMS_RECIPIENTS` | Phones that get a text for each order, separated by commas. Without it, no texts are sent |
+| `TELEGRAM_BOT_TOKEN` | Telegram bot that alerts the business about each order |
+| `TELEGRAM_CHAT_IDS` | Who gets the alerts, separated by commas. Each person opens the bot and presses Start; then `npm run telegram:chats` lists the IDs. Without it, no alerts are sent |
 | `PORT` | Optional. The default is 5000 |
 
 ## Project Structure

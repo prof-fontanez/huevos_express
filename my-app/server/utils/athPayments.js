@@ -14,7 +14,7 @@ import crypto from 'crypto';
 import db from '../db.js';
 import * as athMovil from './athMovil.js';
 import * as orderEmail from './orderEmail.js';
-import { orderSms } from './orderSms.js';
+import { orderAlert } from './orderAlert.js';
 
 const POLL_MS = Number(process.env.ATHM_POLL_MS) || 3000;
 const GIVE_UP_MINUTES = 15; // ATH Móvil expires payments after 10
@@ -52,26 +52,28 @@ async function transition(id, from, to, referenceNumber = null) {
     return result.affectedRows === 1;
 }
 
-// Emails and texts the business. Neither one depends on the other working.
-async function notifyBusiness(payment, { emailText, smsIntro, smsEnding = '' }) {
+// Emails the order, and then alerts the business. The alert has no customer data,
+// so it says when the email that has it could not be sent.
+async function notifyBusiness(payment, { emailText, alertText }) {
     const order = typeof payment.order_data === 'string'
         ? JSON.parse(payment.order_data)
         : payment.order_data;
-    const details = `${order.name}, ${order.qty} ${order.type}, $${payment.total}. `
-        + `Tel. ${order.phone}. ${order.address}, ${order.city} ${order.zip}. Prioridad ${order.priority}.`;
+    const emailed = await orderEmail.sendOrderEmail(order, payment.total, emailText);
 
-    await Promise.all([
-        orderEmail.sendOrderEmail(order, payment.total, emailText),
-        orderSms.send(`${smsIntro}: ${details}${smsEnding}`),
-    ]);
+    await orderAlert.send([
+        `${alertText}: ${order.qty} ${order.type}, $${payment.total}.`,
+        order.priority === 'alta' && 'Prioridad alta.',
+        emailed
+            ? 'Los detalles están en el correo.'
+            : `OJO: el correo no se pudo enviar. Avísale al administrador de la página. Orden ${payment.id}`,
+    ].filter(Boolean).join('\n'));
 }
 
 async function complete(payment, referenceNumber) {
     if (await transition(payment.id, PENDING, 'COMPLETED', referenceNumber)) {
         await notifyBusiness(payment, {
             emailText: `PAGADO con ATH Móvil. Ref. ${referenceNumber}`,
-            smsIntro: 'Nueva orden PAGADA con ATH Móvil',
-            smsEnding: ` Ref. ${referenceNumber}`,
+            alertText: 'Nueva orden PAGADA con ATH Móvil',
         });
     }
 }
@@ -101,7 +103,7 @@ async function giveUp(payment) {
         await notifyBusiness(payment, {
             // The customer gets a copy of this email
             emailText: 'ATH Móvil, PENDIENTE DE CONFIRMAR. No pague otra vez; nos comunicaremos con usted.',
-            smsIntro: 'Verifica en ATH Business si se cobró esta orden',
+            alertText: 'Verifica en ATH Business si se cobró esta orden',
         });
     }
 }

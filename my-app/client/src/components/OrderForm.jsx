@@ -218,9 +218,9 @@ const OrderForm = ({ buttonLabel = 'Forma de pedido', buttonSize = 'medium' }) =
             return;
         }
 
-        // Send SMS notification
+        // Alerts the business
         fetch(`${API_BASE_URL}/api/notify-order`, { method: 'POST' })
-            .catch(err => console.error('SMS notification failed:', err));
+            .catch(err => console.error('Order alert failed:', err));
 
         finishOrder();
     };

@@ -14,7 +14,7 @@ async function mockApi(page: Page, { athMovil = true, available = true } = {}) {
     createStatus: 201,
     created: [] as any[],
     emails: [] as any[],
-    sms: 0,
+    alerts: 0,
   };
 
   await page.route('**/api/payments/prices', (route) =>
@@ -33,7 +33,7 @@ async function mockApi(page: Page, { athMovil = true, available = true } = {}) {
     return route.fulfill({ json: { status: 'CANCELLED' } });
   });
   await page.route('**/api/notify-order', (route) => {
-    api.sms += 1;
+    api.alerts += 1;
     return route.fulfill({ json: { results: [] } });
   });
   await page.route('https://api.emailjs.com/**', (route) => {
@@ -71,7 +71,7 @@ test('pays with ATH Móvil and leaves the email and text to the server', async (
   api.status = 'COMPLETED';
   await expect(page.getByText(CONFIRMATION)).toBeVisible();
   expect(api.emails).toHaveLength(0);
-  expect(api.sms).toBe(0);
+  expect(api.alerts).toBe(0);
 });
 
 test('high priority adds one charge per order', async ({ page }) => {
@@ -97,7 +97,7 @@ test('pay on delivery emails the order with the total', async ({ page }) => {
   expect(api.created).toHaveLength(0);
   expect(api.emails[0].business).toBe('Café');
   expect(api.emails[0].message).toBe('Mensaje de prueba\nTotal: $54.00\nPago: al recibir');
-  await expect.poll(() => api.sms).toBe(1);
+  await expect.poll(() => api.alerts).toBe(1);
 });
 
 test('a home order needs no business, and the map link has the address', async ({ page }) => {

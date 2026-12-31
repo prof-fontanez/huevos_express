@@ -1,10 +1,10 @@
 // routes/notifications.js
-// Texts the business about a pay-on-delivery order. The order form calls this
-// without a login, so anyone can: the text is fixed, the number of texts is
-// limited, and the answer says nothing about who gets them.
+// Alerts the business about a pay-on-delivery order. The order form calls this
+// without a login, so anyone can: the message is fixed, the number of
+// alerts is limited, and the answer says nothing about who gets them.
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { orderSms } from '../utils/orderSms.js';
+import { orderAlert } from '../utils/orderAlert.js';
 
 const router = express.Router();
 
@@ -27,7 +27,7 @@ const totalLimiter = rateLimit({
 });
 
 router.post('/', perCustomerLimiter, totalLimiter, async (req, res) => {
-  await orderSms.send('Nueva orden. Verifica el correo electrónico.');
+  await orderAlert.send('Nueva orden para pagar al recibir. Los detalles están en el correo.');
   res.json({ ok: true });
 });
 

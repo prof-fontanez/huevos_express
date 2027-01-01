@@ -71,7 +71,7 @@ const waitForAlert = async () => {
 };
 const calls = (name) => ath.calls.filter((call) => call.name === name);
 
-let root, api, apiServer, db, payments, alerts, failedAlerts;
+let root, api, apiServer, db, payments, notices, alerts, failedAlerts;
 
 before(async () => {
     const key = crypto.randomBytes(32);
@@ -87,7 +87,7 @@ before(async () => {
 
     root = await mysql.createConnection({ host, user, password, multipleStatements: true });
     await root.query(`DROP DATABASE IF EXISTS ${DB}; CREATE DATABASE ${DB}; USE ${DB};`);
-    for (const file of ['001_ath_movil.sql', '002_order_notices.sql']) {
+    for (const file of ['001_ath_movil.sql', '002_order_notices.sql', '003_delivery_orders.sql']) {
         await root.query(await fs.readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
     }
     assert.deepEqual((await root.query('SELECT item, price FROM order_prices ORDER BY price'))[0]
@@ -99,12 +99,14 @@ before(async () => {
     alerts = mock.method(orderAlert, 'send', async () => true);
     failedAlerts = mock.method(orderAlert, 'sendFailed', async () => true);
     payments = await import('../utils/athPayments.js');
+    notices = await import('../utils/orderNotices.js');
     db = (await import('../db.js')).default;
     const { default: router } = await import('../routes/payments.js');
     const app = express();
     app.set('trust proxy', 1); // lets each test use its own IP for the rate limit
     app.use(express.json());
     app.use('/api/payments', router);
+    app.use('/api/payments/orders', (await import('../routes/orders.js')).default);
     app.use('/api/payments/health', (await import('../routes/health.js')).default);
     apiServer = http.createServer(app);
     api = `${await listen(apiServer)}/api/payments`;
@@ -385,8 +387,8 @@ test('sends the notice that a restart interrupted, once, and keeps the payment t
     await addPayment('COMPLETED', 'NULL'); // already sent
     const before = await readPayment(paid);
 
-    await Promise.all([payments.sendPendingNotices(), payments.sendPendingNotices()]);
-    await payments.sendPendingNotices();
+    await Promise.all([notices.sendPendingNotices(), notices.sendPendingNotices()]);
+    await notices.sendPendingNotices();
 
     assert.equal(emails.length, 1);
     assert.match(emails[0].template_params.message, /PAGADO con ATH Móvil. Ref. ref-9/);
@@ -400,12 +402,12 @@ test('a notice that nobody got stays pending', async () => {
     emailFailures = 99;
     alerts.mock.mockImplementationOnce(async () => false);
     const id = await addPayment('REVIEW', 'NOW() - INTERVAL 1 MINUTE');
-    await payments.sendPendingNotices();
+    await notices.sendPendingNotices();
     assert.ok((await readPayment(id)).notify_after > new Date());
 
     emailFailures = 0;
     await db.query('UPDATE ath_payments SET notify_after = NOW() - INTERVAL 1 MINUTE WHERE id = ?', [id]);
-    await payments.sendPendingNotices();
+    await notices.sendPendingNotices();
     assert.equal(emails.length, 1);
     assert.equal((await readPayment(id)).notify_after, null);
 });
@@ -455,4 +457,75 @@ test('the health check says whether the database answers', async () => {
     const down = mock.method(db, 'execute', async () => { throw new Error('down'); });
     assert.deepEqual(await request('GET', '/health'), { code: 503, body: { ok: false } });
     down.mock.restore();
+});
+
+// ---- Orders to be paid on delivery ----
+
+const placeOrder = (order = {}, rest = {}) => request('POST', '/orders', {
+    id: crypto.randomUUID(), order: { ...ORDER, ...order }, expectedTotal: 54.3, ...rest,
+});
+const waitUntilSent = async (id) => {
+    for (let i = 0; i < 100 && (await readPayment(id)).notify_after; i += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal((await readPayment(id)).notify_after, null);
+};
+
+test('saves, emails, and reports an order to be paid on delivery', async () => {
+    const { code, body } = await placeOrder({ business: '', message: 'Hola', priority: 'alta' }, { expectedTotal: 74.3 });
+    assert.equal(code, 201);
+    await waitUntilSent(body.id);
+    const { status, total, order_data: order } = await readPayment(body.id);
+    assert.deepEqual([status, total, order.name, order.qty], ['ON_DELIVERY', '74.30', 'Ana', 3]);
+    assert.equal(emails.length, 1);
+    assert.equal(emails[0].template_params.message, 'Hola\nTotal: $74.30\nPago: al recibir');
+    assert.equal(emails[0].template_params.business, 'N/A');
+    assert.equal(alerts.mock.calls[0].arguments[0],
+        'Nueva orden para pagar al recibir: 3 Platos, $74.30.\nPrioridad alta.\nRevisen el correo para ver los detalles.');
+});
+
+test('takes an order once, even if the browser sends it again', async () => {
+    const id = crypto.randomUUID();
+    const answers = await Promise.all([placeOrder({}, { id }), placeOrder({}, { id })]);
+    assert.deepEqual(answers.map(({ code }) => code).sort(), [200, 201]);
+    await waitUntilSent(id);
+    assert.equal(emails.length, 1);
+});
+
+test('refuses orders that are not valid, or whose price changed', async () => {
+    for (const bad of [{ qty: '99' }, { email: 'x' }, { name: ' ' }, { type: 'x' }]) assert.equal((await placeOrder(bad)).code, 400);
+    assert.equal((await placeOrder({}, { id: 'x' })).code, 400);
+    assert.equal((await placeOrder({}, { expectedTotal: 1 })).code, 409);
+    assert.equal(emails.length, 0);
+});
+
+test('takes an order without prices, as nothing is charged now', async () => {
+    const { code, body } = await placeOrder({ type: 'Caja', qty: '1' }, { expectedTotal: null }); // Caja has no price here
+    assert.equal(code, 201);
+    await waitUntilSent(body.id);
+    assert.equal(emails[0].template_params.message, 'Pago: al recibir');
+    assert.match(alerts.mock.calls[0].arguments[0], /^Nueva orden para pagar al recibir: 1 Caja\.\n/);
+});
+
+test('an order that cannot be saved is emailed right away, or refused if nobody gets it', async () => {
+    await root.query('DELETE FROM ath_payments WHERE ecommerce_id IS NULL');
+    await root.query('ALTER TABLE ath_payments MODIFY ecommerce_id VARCHAR(64) NOT NULL'); // as before the migration
+    try {
+        assert.equal((await placeOrder()).code, 201);
+        assert.equal(emails.length, 1);
+        emailFailures = 99;
+        alerts.mock.mockImplementationOnce(async () => false);
+        assert.equal((await placeOrder()).code, 502);
+    } finally {
+        await root.query('ALTER TABLE ath_payments MODIFY ecommerce_id VARCHAR(64) NULL');
+    }
+});
+
+test('an order to be paid on delivery survives a restart, and loses its personal data after 90 days', async () => {
+    const id = crypto.randomUUID();
+    await db.query(`INSERT INTO ath_payments (id, status, order_data, created_at, notify_after)
+        VALUES (?, 'ON_DELIVERY', ?, NOW() - INTERVAL 5 MINUTE, NOW() - INTERVAL 1 MINUTE)`, [id, JSON.stringify(ORDER)]);
+    await notices.sendPendingNotices();
+    assert.equal(emails.length, 1);
+    await db.query('UPDATE ath_payments SET created_at = NOW() - INTERVAL 91 DAY WHERE id = ?', [id]);
+    await payments.deleteOldPersonalData();
+    assert.deepEqual((await readPayment(id)).order_data, { qty: '3', type: 'Platos', priority: 'normal' });
 });

@@ -3,9 +3,9 @@ import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { isConfigured } from '../utils/athMovil.js';
 import { orderAlert } from '../utils/orderAlert.js';
-import { cached } from '../utils/cached.js';
 import { reportProblem } from '../utils/reportProblem.js';
-import { cancel, create, getPayment, getPrices, track } from '../utils/athPayments.js';
+import { cancel, create, getPayment, track } from '../utils/athPayments.js';
+import { getItems, getPrices, getShownPrices, getTotal, parseOrder } from '../utils/orders.js';
 
 const router = express.Router();
 
@@ -26,55 +26,11 @@ const readLimiter = rateLimit({
     legacyHeaders: false,
 });
 
-// Same limits as the order form
-const QTY_LIMITS = { Platos: [3, 11], Caja: [1, 3] };
-const PRIORITIES = ['baja', 'normal', 'alta'];
-const REQUIRED_FIELDS = ['name', 'address', 'city', 'zip', 'phone', 'email'];
-
-// Returns a clean copy of the order, or null if it is not valid.
-function parseOrder(input) {
-    const order = {};
-    for (const field of REQUIRED_FIELDS) {
-        const value = input?.[field];
-        if (typeof value !== 'string' || !value.trim() || value.length > 200) return null;
-        order[field] = value.trim();
-    }
-
-    // Optional: people also order for their homes
-    const business = input.business ?? '';
-    if (typeof business !== 'string' || business.length > 200) return null;
-    order.business = business.trim();
-
-    const { type, priority, message } = input;
-    const qty = Number(input.qty);
-    if (!Object.hasOwn(QTY_LIMITS, type) || !PRIORITIES.includes(priority)) return null;
-    const [min, max] = QTY_LIMITS[type];
-    if (!Number.isInteger(qty) || qty < min || qty > max) return null;
-
-    return { ...order, type, qty, priority, message: String(message ?? '').slice(0, 1000) };
-}
-
 // "(787) 123-4567" or "+1 787 123 4567" -> "7871234567"
 function parsePhone(phone) {
     const digits = String(phone ?? '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
     return /^\d{10}$/.test(digits) ? digits : null;
 }
-
-// The lines the customer pays for, or null if something has no price
-function getItems(order, prices) {
-    if (!prices[order.type]) return null;
-    const items = [
-        { name: order.type, description: 'Huevos', quantity: order.qty, price: prices[order.type] },
-    ];
-    if (order.priority === 'alta') {
-        if (!prices.alta) return null;
-        items.push({ name: 'Prioridad alta', description: 'Cargo adicional', quantity: 1, price: prices.alta });
-    }
-    return items;
-}
-
-// Only to show them. Charges always read the current prices.
-const getShownPrices = cached(30 * 1000, getPrices, { problem: 'Could not read the order prices' });
 
 // GET /api/payments/prices — Order form prices, and whether ATH Móvil is available
 router.get('/prices', readLimiter, async (req, res) => {
@@ -105,8 +61,7 @@ router.post('/ath-movil', createLimiter, async (req, res) => {
 
         // The price comes from the database. The browser's total is only used to
         // make sure the customer saw the amount we are about to charge.
-        const cents = items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
-        const total = cents / 100;
+        const total = getTotal(items);
         if (Number(req.body.expectedTotal) !== total) {
             getShownPrices.clear();
             return res.status(409).json({

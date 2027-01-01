@@ -8,10 +8,12 @@ import businessRoute from './routes/business.js';
 import announcementsRouter from './routes/announcements.js';
 import notifyRouter from './routes/notifications.js';
 import eventsRouter from './routes/events.js';
+import ordersRouter from './routes/orders.js';
 import healthRouter from './routes/health.js';
 import paymentsRouter from './routes/payments.js';
 import { reportProblem } from './utils/reportProblem.js';
-import { checkDatabase, deleteOldPersonalData, resumePendingPayments, sendPendingNotices, stop } from './utils/athPayments.js';
+import { checkDatabase, deleteOldPersonalData, resumePendingPayments } from './utils/athPayments.js';
+import { sendPendingNotices, stop } from './utils/orderNotices.js';
 
 // ✅ Load environment variables early (only in development)
 if (process.env.NODE_ENV !== 'production') {
@@ -53,6 +55,7 @@ app.use('/api/products', productRoutes);
 app.use('/api/auth', authRouter);
 app.use('/api/notify-order', notifyRouter);
 app.use('/api/payments', paymentsRouter);
+app.use('/api/orders', ordersRouter);
 app.use('/api/health', healthRouter);
 
 // Requests that cannot be read, and anything a route did not expect

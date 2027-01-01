@@ -1,19 +1,19 @@
 import { test, expect, Page } from '@playwright/test';
 
 // Everything that could charge, email or text someone is mocked.
-let releaseEmail: () => void;
-let emails: number;
+let releaseOrder: () => void;
+let orders: number;
 
 test.beforeEach(async ({ page }) => {
-  emails = 0;
-  const released = new Promise<void>((resolve) => { releaseEmail = resolve; });
+  orders = 0;
+  const released = new Promise<void>((resolve) => { releaseOrder = resolve; });
   await page.route('**/api/**', (route) => route.fulfill({ status: 500, json: {} }));
   await page.route('**/api/payments/prices', (route) =>
     route.fulfill({ json: { prices: { Platos: 12, Caja: 140, alta: 20 }, athMovil: true } }));
-  await page.route('https://api.emailjs.com/**', async (route) => {
-    emails += 1;
+  await page.route('**/api/orders', async (route) => {
+    orders += 1;
     await released;
-    await route.fulfill({ body: 'OK' });
+    await route.fulfill({ status: 201, json: {} });
   });
   await page.goto('/product');
 });
@@ -89,16 +89,16 @@ test('the form stays open while sending, and is empty afterwards', async ({ page
   await page.getByLabel('Correo electrónico').fill('ana@example.com');
   await page.getByLabel('Pagar al recibir').check();
   await ordenar(page).click();
-  await expect.poll(() => emails).toBe(1);
+  await expect.poll(() => orders).toBe(1);
 
   await page.keyboard.press('Escape');
   await clickOutside(page);
   await expect(ordenar(page)).toBeVisible();
 
-  releaseEmail();
+  releaseOrder();
   await expect(page.getByText(/Muchas gracias por su encargo/)).toBeVisible();
   await page.getByRole('button', { name: 'Cerrar' }).click();
   await open(page);
   await expectEmpty(page);
-  expect(emails).toBe(1);
+  expect(orders).toBe(1);
 });

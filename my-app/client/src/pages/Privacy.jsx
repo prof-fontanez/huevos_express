@@ -38,7 +38,7 @@ const sections = [
     {
         title: 'Dónde y por cuánto tiempo la guardamos',
         text: [
-            'Los pedidos con ATH Móvil se guardan en nuestra base de datos. A los 90 días borramos de ella su nombre, negocio, dirección, teléfono, correo electrónico y mensaje. Solo conservamos lo que se pidió, el total, las fechas, el estado del pago y sus números de referencia.',
+            'Los pedidos se guardan en nuestra base de datos. A los 90 días borramos de ella su nombre, negocio, dirección, teléfono, correo electrónico y mensaje. Solo conservamos lo que se pidió, el total, las fechas, el estado del pago y, si pagó con ATH Móvil, sus números de referencia.',
             'También guardamos copias de seguridad cifradas de la base de datos en Google Drive. Cada copia se borra a los 30 días, así que sus datos pueden seguir en ellas hasta un mes más.',
             'Todos los pedidos también nos llegan por correo electrónico. Conservamos esos correos, y los avisos de Telegram sobre pedidos con problemas, mientras los necesitemos para atenderle y para los registros del negocio.',
         ],
@@ -60,7 +60,7 @@ const Privacy = () => {
                 Política de privacidad
             </Typography>
             <Typography variant="body2" textAlign="center" sx={{ mb: 4 }}>
-                Vigente desde el 31 de diciembre de 2026
+                Vigente desde el 1 de enero de 2027
             </Typography>
 
             {sections.map(({ title, text, list }) => (

@@ -120,11 +120,12 @@ Any other address shows "Página no encontrada".
 - The business name is optional. Order emails show "N/A" when it is blank
 - Order emails include a Google Maps link made from the street, town and ZIP
 - Closing the form or changing pages keeps an unfinished order. "Cancelar", a completed order or a refresh clears it
-- Pay-on-delivery orders are emailed by the browser. It then calls `/api/notify-order`, which sends a fixed text and limits how many can be sent
+- The server saves every order, and then emails it and alerts the business on Telegram. The ones paid on delivery are also in `ath_payments`, as `ON_DELIVERY`
+- The browser gives each pay-on-delivery order an id, so trying again does not send it twice
 
 ### Payment (ATH Móvil)
 - Order prices and the high-priority charge are in the `order_prices` table. They are separate from the `products` table, and the admin page does not edit them
-- The customer confirms in the ATH Móvil app; the server then charges, and emails and texts the business (`server/utils/athPayments.js`)
+- The customer confirms in the ATH Móvil app; the server then charges, and emails and alerts the business (`server/utils/athPayments.js`)
 - There is no sandbox: with a real token, every payment is real
 - Refunds are made in the ATH Business app
 - The server records which orders it still has to report (`notify_after`). If it restarts halfway, or neither the email nor Telegram works, it tries again every 10 minutes
@@ -187,7 +188,6 @@ The footer shows the date of the last commit in the deployed build. Price change
 
 - Upload product images from the admin page
 - Edit order prices from the admin page
-- Send pay-on-delivery orders through the server
 - Record orders as Google Ads conversions
 
 ## License

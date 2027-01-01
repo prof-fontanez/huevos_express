@@ -13,10 +13,8 @@ async function mockApi(page: Page, { athMovil = true, available = true } = {}) {
     cancelled: false,
     createStatus: 201,
     created: [] as any[],
-    emails: [] as any[],
-    alerts: 0,
-    failed: [] as unknown[],
-    emailDown: false,
+    orders: [] as any[],
+    orderStatus: 201,
   };
 
   await page.route('**/api/payments/prices', (route) =>
@@ -34,18 +32,11 @@ async function mockApi(page: Page, { athMovil = true, available = true } = {}) {
     api.cancelled = true;
     return route.fulfill({ json: { status: 'CANCELLED' } });
   });
-  await page.route('**/api/notify-order', (route) => {
-    api.alerts += 1;
-    return route.fulfill({ json: { results: [] } });
-  });
-  await page.route('**/api/notify-order/failed', (route) => {
-    api.failed.push(route.request().postDataJSON());
-    return route.fulfill({ json: { ok: true } });
-  });
-  await page.route('https://api.emailjs.com/**', (route) => {
-    if (api.emailDown) return route.fulfill({ status: 500, body: 'Error' });
-    api.emails.push(route.request().postDataJSON().template_params);
-    return route.fulfill({ body: 'OK' });
+  await page.route('**/api/orders', (route) => {
+    api.orders.push(route.request().postDataJSON());
+    return api.orderStatus === 201
+      ? route.fulfill({ status: 201, json: {} })
+      : route.fulfill({ status: api.orderStatus, json: { message: 'El servidor explica el problema.' } });
   });
   return api;
 }
@@ -77,8 +68,7 @@ test('pays with ATH Móvil and leaves the email and text to the server', async (
 
   api.status = 'COMPLETED';
   await expect(page.getByText(CONFIRMATION)).toBeVisible();
-  expect(api.emails).toHaveLength(0);
-  expect(api.alerts).toBe(0);
+  expect(api.orders).toHaveLength(0);
 });
 
 test('high priority adds one charge per order', async ({ page }) => {
@@ -95,39 +85,64 @@ test('ATH Móvil is the default', async ({ page }) => {
   await expect(page.getByLabel('ATH Móvil', { exact: true })).toBeChecked();
 });
 
-test('pay on delivery emails the order with the total', async ({ page }) => {
+test('pay on delivery sends the order with the total', async ({ page }) => {
   const api = await mockApi(page);
   await fillOrder(page);
   await page.getByLabel('Pagar al recibir').check();
   await ordenar(page).click();
   await expect(page.getByText(CONFIRMATION)).toBeVisible();
   expect(api.created).toHaveLength(0);
-  expect(api.emails[0].business).toBe('Café');
-  expect(api.emails[0].message).toBe('Mensaje de prueba\nTotal: $54.00\nPago: al recibir');
-  await expect.poll(() => api.alerts).toBe(1);
+  expect(api.orders).toHaveLength(1);
+  expect(api.orders[0]).toMatchObject({ expectedTotal: 54, order: { name: 'Ana', business: 'Café', qty: '3', message: 'Mensaje de prueba' } });
+  expect(api.orders[0].id).toMatch(/^[0-9a-f-]{36}$/);
 });
 
-test('an order that cannot be emailed is reported, and stays in the form', async ({ page }) => {
+test('an order that fails stays in the form, and trying again never sends it twice', async ({ page }) => {
   const api = await mockApi(page);
-  api.emailDown = true;
-  page.on('dialog', (dialog) => dialog.accept());
+  api.orderStatus = 502;
   await fillOrder(page);
   await page.getByLabel('Pagar al recibir').check();
   await ordenar(page).click();
-  await expect.poll(() => api.failed).toEqual([{ name: 'Ana', phone: '(787) 123-4567', email: 'ana@example.com' }]);
+  await expect(page.getByText('El servidor explica el problema.')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Nombre', exact: true })).toHaveValue('Ana');
-  expect(api.alerts).toBe(0);
+
+  api.orderStatus = 201;
+  await ordenar(page).click();
+  await expect(page.getByText(CONFIRMATION)).toBeVisible();
+  expect(api.orders[1].id).toBe(api.orders[0].id); // the server ignores the second one if it had the first
 });
 
-test('a home order needs no business, and the map link has the address', async ({ page }) => {
+test('a different order gets another id', async ({ page }) => {
+  const api = await mockApi(page);
+  api.orderStatus = 502;
+  await fillOrder(page);
+  await page.getByLabel('Pagar al recibir').check();
+  await ordenar(page).click();
+  await expect.poll(() => api.orders.length).toBe(1);
+  await page.getByLabel('Pueblo').fill('Cayey');
+  await ordenar(page).click();
+  await expect.poll(() => api.orders.length).toBe(2);
+  expect(api.orders[1].id).not.toBe(api.orders[0].id);
+});
+
+test('without a connection, the order stays in the form', async ({ page }) => {
+  await mockApi(page);
+  await page.route('**/api/orders', (route) => route.abort());
+  await fillOrder(page);
+  await page.getByLabel('Pagar al recibir').check();
+  await ordenar(page).click();
+  await expect(page.getByText('Error de conexión. Intente de nuevo o llámenos.')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Nombre', exact: true })).toHaveValue('Ana');
+});
+
+test('a home order needs no business', async ({ page }) => {
   const api = await mockApi(page);
   await fillOrder(page);
   await page.getByLabel('Nombre del negocio').fill('');
   await page.getByLabel('Pagar al recibir').check();
   await ordenar(page).click();
   await expect(page.getByText(CONFIRMATION)).toBeVisible();
-  expect(api.emails[0].business).toBe('N/A');
-  expect(new URL(api.emails[0].googleMapsLink).searchParams.get('q')).toBe('Calle 1, Cidra, PR 00739');
+  expect(api.orders[0].order.business).toBe('');
 });
 
 test('a reload while waiting does not lose the payment', async ({ page }) => {
@@ -151,7 +166,7 @@ test('cancelling returns to the filled form', async ({ page }) => {
   await expect(waitingDialog(page)).toBeHidden();
   expect(api.cancelled).toBe(true);
   await expect(page.getByLabel('Dirección')).toHaveValue('Calle 1');
-  expect(api.emails).toHaveLength(0);
+  expect(api.orders).toHaveLength(0);
 });
 
 for (const [status, text] of [
@@ -166,7 +181,7 @@ for (const [status, text] of [
     await page.getByLabel('ATH Móvil', { exact: true }).check();
     await ordenar(page).click();
     await expect(waitingDialog(page)).toContainText(text);
-    expect(api.emails).toHaveLength(0);
+    expect(api.orders).toHaveLength(0);
   });
 }
 

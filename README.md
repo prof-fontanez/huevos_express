@@ -119,6 +119,7 @@ Any other address shows "Página no encontrada".
 - Plates (`Platos`) are sold from 3 to 11, and boxes (`Caja`) from 1 to 3. A plate is 30 eggs and a box is 12 plates
 - The business name is optional. Order emails show "N/A" when it is blank
 - Order emails include a Google Maps link made from the street, town and ZIP
+- The EmailJS templates can use `{{total}}` ("$36.00") and `{{payment}}` ("al recibir" or "PAGADO con ATH Móvil. Ref. …"). The message field also has both
 - Closing the form or changing pages keeps an unfinished order. "Cancelar", a completed order or a refresh clears it
 - The server saves every order, and then emails it and alerts the business on Telegram. The ones paid on delivery are also in `ath_payments`, as `ON_DELIVERY`
 - The browser gives each pay-on-delivery order an id, so trying again does not send it twice

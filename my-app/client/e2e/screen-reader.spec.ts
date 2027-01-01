@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/announcements', (route) => route.fulfill({ json: { announcements } }));
   await page.route('**/api/payments/prices', (route) =>
     route.fulfill({ json: { prices: { Platos: 12, Caja: 140, alta: 20 }, athMovil: true } }));
-  await page.route('https://api.emailjs.com/**', (route) => route.fulfill({ body: 'OK' }));
+  await page.route('**/api/orders', (route) => route.fulfill({ status: 201, json: {} }));
 });
 
 // What axe, an accessibility checker, finds on the page

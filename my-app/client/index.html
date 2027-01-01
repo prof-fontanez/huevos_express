@@ -2,6 +2,13 @@
 <html lang="es">
 
 <head>
+  <meta charset="utf-8" />
+  <script>
+    // The homepage photo is the largest thing on it: start before the app loads
+    if (location.pathname === '/') {
+      document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'image', href: '/home.webp', fetchPriority: 'high' }));
+    }
+  </script>
   <!-- Google Tag Manager -->
   <script>(function (w, d, s, l, i) {
       w[l] = w[l] || []; w[l].push({
@@ -27,11 +34,6 @@
     });
   </script>
 
-  <meta charset="utf-8" />
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="0">
-
   <!-- Open Graph -->
   <meta property="og:title" content="Huevos Express PR" />
   <meta property="og:description" content="Venta de huevos del país. Frescos diariamente de la granja a tu casa." />
@@ -46,7 +48,7 @@
   <meta name="twitter:description" content="Venta de huevos del país. Frescos diariamente de la granja a tu casa." />
   <meta name="twitter:image" content="https://www.huevosexpresspr.com/logo3.png" />
 
-  <link rel="icon" href="/logo3.png" />
+  <link rel="icon" href="/favicon.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#000000" />
   <meta name="description" content="Venta de huevos del país. Frescos diariamente de la granja a tu casa." />

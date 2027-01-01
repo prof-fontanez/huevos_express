@@ -117,7 +117,8 @@ const ProductBox = () => {
 
     if (loading) {
         return (
-            <Box sx={{ display: 'flex', justifyContent: 'center', gap: 2 }}>
+            // The space on top is for the carousel controls, which only the smaller screens need
+            <Box sx={{ display: 'flex', justifyContent: 'center', gap: 2, pt: { xs: '92px', md: 0 } }}>
                 {[...Array(visibleCount)].map((_, i) => (
                     <Card
                         key={i}
@@ -230,8 +231,9 @@ const ProductBox = () => {
                             image={product.image_url}
                             alt=""
                             sx={{
-                                maxHeight: 160,
+                                height: 160, // fixed, so that nothing moves when the photo loads
                                 width: 'auto',
+                                maxWidth: '100%',
                                 objectFit: 'contain',
                                 mb: 2,
                             }}

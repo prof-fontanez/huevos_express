@@ -96,7 +96,7 @@ const Header = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
                         <Box
                             component="img"
-                            src="/logo3.png"
+                            src="/logo3_small.webp"
                             alt=""
                             sx={{
                                 height: 32,
@@ -122,7 +122,7 @@ const Header = () => {
                         </Typography>
                         <Box
                             component="img"
-                            src="/pr_flag.png"
+                            src="/pr_flag_small.webp"
                             alt="Bandera de Puerto Rico"
                             sx={{
                                 height: 32,

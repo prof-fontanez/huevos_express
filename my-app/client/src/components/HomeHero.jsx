@@ -31,7 +31,8 @@ const HomeHero = () => {
         >
             <Box
                 component="img"
-                src="/products/cartones.jpg"
+                src="/home.webp" // index.html loads it early
+                fetchPriority="high"
                 alt="Cartones de huevos frescos del país"
                 sx={{
                     width: { xs: '100%', md: '45%' },
@@ -40,7 +41,7 @@ const HomeHero = () => {
                     borderRadius: 2,
                 }}
             />
-            <Box sx={{ textAlign: 'center', flex: 1, maxWidth: 480 }}>
+            <Box sx={{ textAlign: 'center', flex: 1, width: '100%', maxWidth: 480 }}>
                 <Typography
                     id="home-hero-title"
                     variant="h1"

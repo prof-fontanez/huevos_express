@@ -6,6 +6,9 @@ import dayjs from 'dayjs';
 
 const router = express.Router();
 
+// A typo in the spreadsheet must not keep the server busy
+const MAX_REPEATS = 1000;
+
 const expandRecurringEvents = (event) => {
     const { date, time, activity, location, recurring, recurring_count, interval } = event;
 
@@ -16,7 +19,7 @@ const expandRecurringEvents = (event) => {
     const events = [];
     let currentDate = dayjs(date);
 
-    for (let i = 0; i < recurring_count; i++) {
+    for (let i = 0; i < Math.min(recurring_count, MAX_REPEATS); i++) {
         events.push({
             date: currentDate.format('YYYY-MM-DD'),
             time,

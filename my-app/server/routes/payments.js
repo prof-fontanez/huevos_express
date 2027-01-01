@@ -3,6 +3,7 @@ import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { isConfigured } from '../utils/athMovil.js';
 import { orderAlert } from '../utils/orderAlert.js';
+import { cached } from '../utils/cached.js';
 import { reportProblem } from '../utils/reportProblem.js';
 import { cancel, create, getPayment, getPrices, track } from '../utils/athPayments.js';
 
@@ -72,10 +73,13 @@ function getItems(order, prices) {
     return items;
 }
 
+// Only to show them. Charges always read the current prices.
+const getShownPrices = cached(30 * 1000, getPrices, { problem: 'Could not read the order prices' });
+
 // GET /api/payments/prices — Order form prices, and whether ATH Móvil is available
 router.get('/prices', readLimiter, async (req, res) => {
     try {
-        res.json({ prices: await getPrices(), athMovil: isConfigured() });
+        res.json({ prices: await getShownPrices(), athMovil: isConfigured() });
     } catch (error) {
         reportProblem('Could not read the order prices', error);
         res.status(500).json({ message: 'Database error' });
@@ -104,6 +108,7 @@ router.post('/ath-movil', createLimiter, async (req, res) => {
         const cents = items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
         const total = cents / 100;
         if (Number(req.body.expectedTotal) !== total) {
+            getShownPrices.clear();
             return res.status(409).json({
                 message: 'El precio cambió. Revise el nuevo total e intente de nuevo.',
             });

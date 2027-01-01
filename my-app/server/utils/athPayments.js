@@ -282,11 +282,17 @@ export async function create({ order, athPhone, total, items }) {
     });
 
     const id = crypto.randomUUID();
-    await db.execute(
-        `INSERT INTO ath_payments (id, ecommerce_id, auth_token, total, order_data)
-         VALUES (?, ?, ?, ?, ?)`,
-        [id, ecommerceId, authToken, total, JSON.stringify(order)]
-    );
+    try {
+        await db.execute(
+            `INSERT INTO ath_payments (id, ecommerce_id, auth_token, total, order_data)
+             VALUES (?, ?, ?, ?, ?)`,
+            [id, ecommerceId, authToken, total, JSON.stringify(order)]
+        );
+    } catch (error) {
+        // Nobody would follow it, so the customer must not be asked to confirm
+        await athMovil.cancelPayment(ecommerceId).catch(() => {});
+        throw error;
+    }
     track(id);
     return id;
 }

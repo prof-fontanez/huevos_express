@@ -53,6 +53,7 @@ router.get('/', placesLimiter, async (req, res) => {
           fields: 'name,formatted_address,opening_hours,geometry,reviews,rating,user_ratings_total',
           language: 'es',  // return content in Spanish
         },
+        timeout: 10 * 1000,
       }
     );
 

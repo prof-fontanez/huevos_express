@@ -1,4 +1,7 @@
-import { SocialIcon } from 'react-social-icons';
+// Only these two icons, not the whole collection
+import { SocialIcon } from 'react-social-icons/component';
+import 'react-social-icons/facebook';
+import 'react-social-icons/instagram';
 import { Typography, Stack, Box } from '@mui/material';
 import FooterLinks from './FooterLinks';
 import ReactGA from "react-ga4";

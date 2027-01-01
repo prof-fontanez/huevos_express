@@ -40,7 +40,7 @@ test('one chat that fails does not stop the other, the administrator hears of it
         if (id === '222') throw new TypeError('fetch failed');
         return { ok: true };
     };
-    await orderAlert.send('hola');
+    assert.equal(await orderAlert.send('hola'), false);
     assert.deepEqual(sent.map(([id]) => id), ['111', '222', '999']);
     assert.doesNotMatch(JSON.stringify(log.mock.calls.map((call) => call.arguments)), /secret-token/);
 });
@@ -52,6 +52,14 @@ test('a failed order has the contact information, without links, once per custom
     assert.equal(sent.length, 2); // one for each chat
     assert.equal(sent[0][1], 'Orden FALLIDA. Motivo.\nSi no llega otra orden de este cliente, contáctenlo:\n'
         + 'Nombre: Ana malo example x Correo otro\nTeléfono: (787) 123-4567\nCorreo: ana@example.com');
+});
+
+test('a failed order is sent again if nobody got it', async () => {
+    const customer = { name: 'Eva', phone: '7875550199', email: 'eva@example.com' };
+    reply = async () => ({ ok: false, description: 'x' });
+    assert.equal(await orderAlert.sendFailed(customer, 'Motivo.'), false);
+    reply = async ({ chat_id: id }) => ({ ok: id === '111' }); // one is enough
+    assert.equal(await orderAlert.sendFailed(customer, 'Motivo.'), true);
 });
 
 test('reports a problem only to the administrator, once an hour, without the error', async () => {

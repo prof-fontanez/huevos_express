@@ -10,7 +10,7 @@ import notifyRouter from './routes/notifications.js';
 import eventsRouter from './routes/events.js';
 import paymentsRouter from './routes/payments.js';
 import { reportProblem } from './utils/reportProblem.js';
-import { deleteOldPersonalData, resumePendingPayments } from './utils/athPayments.js';
+import { checkDatabase, deleteOldPersonalData, resumePendingPayments, sendPendingNotices, stop } from './utils/athPayments.js';
 
 // ✅ Load environment variables early (only in development)
 if (process.env.NODE_ENV !== 'production') {
@@ -58,10 +58,22 @@ app.get('/', (req, res) => {
   res.send('Backend is working!');
 });
 
+await checkDatabase();
+
 // ✅ Start server
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`Server listening on http://localhost:${PORT}`);
   resumePendingPayments();
   deleteOldPersonalData();
   setInterval(deleteOldPersonalData, 24 * 60 * 60 * 1000);
+  sendPendingNotices();
+  setInterval(sendPendingNotices, 60 * 1000);
+});
+
+// Render sends this on every deploy, and waits 30 seconds. Orders being processed
+// finish first; the next server picks up the rest.
+process.on('SIGTERM', async () => {
+  server.close();
+  await Promise.race([stop(), new Promise((resolve) => setTimeout(resolve, 25 * 1000))]);
+  process.exit(0);
 });

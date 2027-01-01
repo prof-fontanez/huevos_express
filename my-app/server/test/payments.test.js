@@ -87,15 +87,17 @@ before(async () => {
 
     root = await mysql.createConnection({ host, user, password, multipleStatements: true });
     await root.query(`DROP DATABASE IF EXISTS ${DB}; CREATE DATABASE ${DB}; USE ${DB};`);
-    await root.query(await fs.readFile(new URL('../migrations/001_ath_movil.sql', import.meta.url), 'utf8'));
+    for (const file of ['001_ath_movil.sql', '002_order_notices.sql']) {
+        await root.query(await fs.readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
+    }
     assert.deepEqual((await root.query('SELECT item, price FROM order_prices ORDER BY price'))[0]
         .map(({ item, price }) => [item, price]), [['Platos', '12.00'], ['alta', '20.00'], ['Caja', '140.00']]);
     // Cents, to catch rounding errors, and one type without a price
     await root.query("UPDATE order_prices SET price = 18.10 WHERE item = 'Platos'; DELETE FROM order_prices WHERE item = 'Caja'");
 
     const { orderAlert } = await import('../utils/orderAlert.js');
-    alerts = mock.method(orderAlert, 'send', async () => {});
-    failedAlerts = mock.method(orderAlert, 'sendFailed', async () => {});
+    alerts = mock.method(orderAlert, 'send', async () => true);
+    failedAlerts = mock.method(orderAlert, 'sendFailed', async () => true);
     payments = await import('../utils/athPayments.js');
     db = (await import('../db.js')).default;
     const { default: router } = await import('../routes/payments.js');
@@ -365,4 +367,51 @@ test('deletes personal data after 90 days, and keeps the sale', async () => {
     const now = await Promise.all([...old, ...untouched].map(read));
     old.forEach((_, i) => assert.deepEqual(now[i], { ...before[i], order_data: { qty: 3, type: 'Platos', priority: 'normal' } }));
     assert.deepEqual(now.slice(old.length), before.slice(old.length));
+});
+
+const readPayment = async (id) => (await db.query('SELECT * FROM ath_payments WHERE id = ?', [id]))[0][0];
+const addPayment = async (status, notifyAfter) => {
+    const id = crypto.randomUUID();
+    await db.query(`INSERT INTO ath_payments (id, ecommerce_id, status, total, reference_number, order_data, updated_at, notify_after)
+        VALUES (?, ?, ?, 54.3, 'ref-9', ?, NOW() - INTERVAL 1 HOUR, ${notifyAfter})`, [id, id, status, JSON.stringify(ORDER)]);
+    return id;
+};
+
+test('sends the notice that a restart interrupted, once, and keeps the payment time', async () => {
+    const paid = await addPayment('COMPLETED', 'NOW() - INTERVAL 1 MINUTE');
+    const failed = await addPayment('FAILED', 'NOW() - INTERVAL 1 MINUTE');
+    await addPayment('COMPLETED', 'NOW() + INTERVAL 1 MINUTE'); // another server may be sending it
+    await addPayment('COMPLETED', 'NULL'); // already sent
+    const before = await readPayment(paid);
+
+    await Promise.all([payments.sendPendingNotices(), payments.sendPendingNotices()]);
+    await payments.sendPendingNotices();
+
+    assert.equal(emails.length, 1);
+    assert.match(emails[0].template_params.message, /PAGADO con ATH Móvil. Ref. ref-9/);
+    assert.equal(alerts.mock.callCount(), 1);
+    assert.equal(failedAlerts.mock.callCount(), 1);
+    assert.deepEqual(await readPayment(paid), { ...before, notify_after: null });
+    assert.equal((await readPayment(failed)).notify_after, null);
+});
+
+test('a notice that nobody got stays pending', async () => {
+    emailFailures = 99;
+    alerts.mock.mockImplementationOnce(async () => false);
+    const id = await addPayment('REVIEW', 'NOW() - INTERVAL 1 MINUTE');
+    await payments.sendPendingNotices();
+    assert.ok((await readPayment(id)).notify_after > new Date());
+
+    emailFailures = 0;
+    await db.query('UPDATE ath_payments SET notify_after = NOW() - INTERVAL 1 MINUTE WHERE id = ?', [id]);
+    await payments.sendPendingNotices();
+    assert.equal(emails.length, 1);
+    assert.equal((await readPayment(id)).notify_after, null);
+});
+
+test('does not start with a database without the last migration', async () => {
+    await payments.checkDatabase();
+    await root.query('ALTER TABLE ath_payments RENAME COLUMN notify_after TO x');
+    await assert.rejects(payments.checkDatabase(), /002_order_notices/);
+    await root.query('ALTER TABLE ath_payments RENAME COLUMN x TO notify_after');
 });

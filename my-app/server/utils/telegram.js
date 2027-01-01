@@ -23,7 +23,7 @@ export async function callTelegram(method, params) {
     return result;
 }
 
-// Never throws. Returns whether every chat got the message.
+// Never throws. Returns how many chats got the message.
 export async function sendMessage(chatIds, text) {
     const results = await Promise.all(parseChatIds(chatIds).map(async (id) => {
         try {
@@ -34,5 +34,5 @@ export async function sendMessage(chatIds, text) {
             return false;
         }
     }));
-    return results.every(Boolean);
+    return results.filter(Boolean).length;
 }

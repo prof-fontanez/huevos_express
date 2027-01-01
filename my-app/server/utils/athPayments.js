@@ -41,12 +41,14 @@ export async function getPayment(id) {
 
 // Changes the status only if it is still one of `from`. Returns whether this
 // call made the change, so each step runs once even with several callers.
+// In the same step, it records that the business has to be told.
 async function transition(id, from, to, referenceNumber = null) {
     const isFinal = !PENDING.includes(to);
     const [result] = await db.execute(
         `UPDATE ath_payments
          SET status = ?, reference_number = COALESCE(?, reference_number),
-             auth_token = ${isFinal ? 'NULL' : 'auth_token'}
+             auth_token = ${isFinal ? 'NULL' : 'auth_token'},
+             notify_after = ${NOTIFY[to] ? 'NOW() + INTERVAL 2 MINUTE' : 'NULL'}
          WHERE id = ? AND status IN (${from.map(() => '?').join(', ')})`,
         [to, referenceNumber, id, ...from]
     );
@@ -57,13 +59,13 @@ const getOrder = ({ order_data: data }) => (typeof data === 'string' ? JSON.pars
 const summary = (order, payment) => `${order.qty} ${order.type}, $${payment.total}`;
 
 // Emails the order, and then alerts the business. The alert has the customer's
-// contact information only if someone needs to call.
-async function notifyBusiness(payment, { emailText, alertText, contact = false }) {
+// contact information only if someone needs to call. Returns whether they know.
+async function sendOrder(payment, { emailText, alertText, contact = false }) {
     const order = getOrder(payment);
     const emailed = await orderEmail.sendOrderEmail(order, payment.total, emailText);
     if (!emailed) reportProblem('A paid order could not be emailed');
 
-    await orderAlert.send([
+    const alerted = await orderAlert.send([
         `${alertText}: ${summary(order, payment)}.`,
         order.priority === 'alta' && 'Prioridad alta.',
         emailed
@@ -71,22 +73,74 @@ async function notifyBusiness(payment, { emailText, alertText, contact = false }
             : 'OJO: el correo no se pudo enviar. Contacten al cliente para coordinar la entrega.',
         (contact || !emailed) && contactInfo(order),
     ].filter(Boolean).join('\n'));
+    return emailed || alerted;
 }
 
-async function fail(payment) {
-    if (await transition(payment.id, ['AUTHORIZING'], 'FAILED')) {
+// What the business is told about each final status. Cancelled payments are not
+// reported: many customers just change their mind.
+const NOTIFY = {
+    COMPLETED: (payment) => sendOrder(payment, {
+        emailText: `PAGADO con ATH Móvil. Ref. ${payment.reference_number}`,
+        alertText: 'Nueva orden PAGADA con ATH Móvil',
+    }),
+    REVIEW: (payment) => sendOrder(payment, {
+        // The customer gets a copy of this email
+        emailText: 'ATH Móvil, PENDIENTE DE CONFIRMAR. No pague otra vez; nos comunicaremos con usted.',
+        alertText: 'Verifiquen en ATH Business si se cobró esta orden',
+        contact: true,
+    }),
+    FAILED: (payment) => {
         const order = getOrder(payment);
-        await orderAlert.sendFailed(order, `ATH Móvil no aprobó el pago y no se cobró: ${summary(order, payment)}.`);
+        return orderAlert.sendFailed(order, `ATH Móvil no aprobó el pago y no se cobró: ${summary(order, payment)}.`);
+    },
+};
+
+// The notice stays pending until someone got it, so a restart does not lose it
+async function notifyBusiness(id) {
+    const payment = await getPayment(id);
+    if (await NOTIFY[payment.status](payment)) {
+        await db.execute(
+            'UPDATE ath_payments SET notify_after = NULL, updated_at = updated_at WHERE id = ?',
+            [id]
+        );
     }
+}
+
+// Sends the notices that were interrupted, or that nobody got
+export async function sendPendingNotices() {
+    try {
+        const [rows] = await db.execute(
+            'SELECT id FROM ath_payments WHERE notify_after < NOW() AND created_at > NOW() - INTERVAL 7 DAY'
+        );
+        for (const { id } of rows) {
+            // Moving the time first keeps two servers from sending the same one
+            const [{ affectedRows }] = await db.execute(
+                `UPDATE ath_payments SET notify_after = NOW() + INTERVAL 10 MINUTE, updated_at = updated_at
+                 WHERE id = ? AND notify_after < NOW()`,
+                [id]
+            );
+            if (affectedRows && !stopping) await finishBeforeStopping(notifyBusiness(id));
+        }
+    } catch (error) {
+        reportProblem('Could not send pending order notices', error);
+    }
+}
+
+// The server waits for these when it is told to stop
+let stopping = false;
+const inProgress = new Set();
+function finishBeforeStopping(work) {
+    inProgress.add(work);
+    return work.finally(() => inProgress.delete(work));
+}
+
+export async function stop() {
+    stopping = true;
+    await Promise.allSettled(inProgress);
 }
 
 async function complete(payment, referenceNumber) {
-    if (await transition(payment.id, PENDING, 'COMPLETED', referenceNumber)) {
-        await notifyBusiness(payment, {
-            emailText: `PAGADO con ATH Móvil. Ref. ${referenceNumber}`,
-            alertText: 'Nueva orden PAGADA con ATH Móvil',
-        });
-    }
+    if (await transition(payment.id, PENDING, 'COMPLETED', referenceNumber)) await notifyBusiness(payment.id);
 }
 
 async function authorize(payment) {
@@ -103,7 +157,7 @@ async function authorize(payment) {
 
         const { ecommerceStatus, referenceNumber } = await athMovil.findPayment(payment.ecommerce_id);
         if (ecommerceStatus === 'COMPLETED') await complete(payment, referenceNumber);
-        else await fail(payment);
+        else if (await transition(payment.id, ['AUTHORIZING'], 'FAILED')) await notifyBusiness(payment.id);
     }
 }
 
@@ -112,12 +166,7 @@ async function giveUp(payment) {
         await cancel(payment.id);
     } else if (await transition(payment.id, ['AUTHORIZING'], 'REVIEW')) {
         reportProblem('ATH Móvil did not say whether an order was charged');
-        await notifyBusiness(payment, {
-            // The customer gets a copy of this email
-            emailText: 'ATH Móvil, PENDIENTE DE CONFIRMAR. No pague otra vez; nos comunicaremos con usted.',
-            alertText: 'Verifiquen en ATH Business si se cobró esta orden',
-            contact: true,
-        });
+        await notifyBusiness(payment.id);
     }
 }
 
@@ -160,9 +209,9 @@ export async function track(id) {
     let failures = 0;
     const stopAt = Date.now() + (GIVE_UP_MINUTES + 5) * 60 * 1000;
     try {
-        while (Date.now() < stopAt) {
+        while (!stopping && Date.now() < stopAt) {
             try {
-                await advance(id);
+                await finishBeforeStopping(advance(id));
                 const payment = await getPayment(id);
                 if (!payment || !PENDING.includes(payment.status)) return;
             } catch (error) {
@@ -174,6 +223,17 @@ export async function track(id) {
         }
     } finally {
         tracked.delete(id);
+    }
+}
+
+// An old database would leave charged orders halfway, so the server must not
+// start with one. Render then keeps the previous version running.
+export async function checkDatabase() {
+    try {
+        await db.execute('SELECT notify_after FROM ath_payments LIMIT 1');
+    } catch (error) {
+        if (error.code === 'ER_BAD_FIELD_ERROR') throw new Error('Run migrations/002_order_notices.sql first', { cause: error });
+        console.error('Could not check the database:', error.message); // the site can start without it
     }
 }
 

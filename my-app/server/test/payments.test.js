@@ -82,7 +82,7 @@ before(async () => {
         DB_HOST: host, DB_USER: user, DB_NAME: DB,
         ENCRYPTION_KEY: key.toString('hex'), DB_PASSWORD: `${iv.toString('hex')}:${encrypted}`,
         ATHM_BASE_URL: await listen(fakeAth), ATHM_PUBLIC_TOKEN: 'public', ATHM_POLL_MS: '20',
-        EMAILJS_URL: await listen(fakeEmailJs), EMAILJS_PRIVATE_KEY: 'private', EMAILJS_RETRY_MS: '10',
+        EMAILJS_URL: await listen(fakeEmailJs), EMAILJS_PRIVATE_KEY: 'private', EMAILJS_RETRY_MS: '10', DB_TIMEOUT_MS: '2000',
     });
 
     root = await mysql.createConnection({ host, user, password, multipleStatements: true });
@@ -105,6 +105,7 @@ before(async () => {
     app.set('trust proxy', 1); // lets each test use its own IP for the rate limit
     app.use(express.json());
     app.use('/api/payments', router);
+    app.use('/api/payments/health', (await import('../routes/health.js')).default);
     apiServer = http.createServer(app);
     api = `${await listen(apiServer)}/api/payments`;
 });
@@ -414,4 +415,44 @@ test('does not start with a database without the last migration', async () => {
     await root.query('ALTER TABLE ath_payments RENAME COLUMN notify_after TO x');
     await assert.rejects(payments.checkDatabase(), /002_order_notices/);
     await root.query('ALTER TABLE ath_payments RENAME COLUMN x TO notify_after');
+});
+
+test('gives up if the database does not answer, and works again afterwards', async () => {
+    // More than the pool's 10 connections, so that some are waiting for one
+    const slow = Array.from({ length: 12 }, () => db.execute('SELECT SLEEP(20)'));
+    for (const { status, reason } of await Promise.allSettled(slow)) {
+        assert.equal(status, 'rejected');
+        assert.equal(reason.code, 'DB_TIMEOUT');
+    }
+    assert.equal((await db.execute('SELECT 1 AS n'))[0][0].n, 1);
+});
+
+test('asks ATH Móvil to cancel if the payment could not be saved', async () => {
+    await root.query('ALTER TABLE ath_payments RENAME COLUMN order_data TO x');
+    try {
+        assert.equal((await start()).code, 502);
+    } finally {
+        await root.query('ALTER TABLE ath_payments RENAME COLUMN x TO order_data');
+    }
+    assert.equal(calls('cancel').length, 1);
+});
+
+test('charges the current price, even if an older one is on the page', async () => {
+    const shown = async () => (await request('GET', '/prices')).body.prices.Platos;
+    assert.equal(await shown(), 18.1);
+    await root.query("UPDATE order_prices SET price = 19 WHERE item = 'Platos'");
+    try {
+        assert.equal(await shown(), 18.1);
+        assert.equal((await start()).code, 409);
+        assert.equal(await shown(), 19); // the page can now show the right one
+    } finally {
+        await root.query("UPDATE order_prices SET price = 18.10 WHERE item = 'Platos'");
+    }
+});
+
+test('the health check says whether the database answers', async () => {
+    assert.deepEqual(await request('GET', '/health'), { code: 200, body: { ok: true } });
+    const down = mock.method(db, 'execute', async () => { throw new Error('down'); });
+    assert.deepEqual(await request('GET', '/health'), { code: 503, body: { ok: false } });
+    down.mock.restore();
 });

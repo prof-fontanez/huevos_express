@@ -8,6 +8,7 @@ import businessRoute from './routes/business.js';
 import announcementsRouter from './routes/announcements.js';
 import notifyRouter from './routes/notifications.js';
 import eventsRouter from './routes/events.js';
+import healthRouter from './routes/health.js';
 import paymentsRouter from './routes/payments.js';
 import { reportProblem } from './utils/reportProblem.js';
 import { checkDatabase, deleteOldPersonalData, resumePendingPayments, sendPendingNotices, stop } from './utils/athPayments.js';
@@ -52,6 +53,15 @@ app.use('/api/products', productRoutes);
 app.use('/api/auth', authRouter);
 app.use('/api/notify-order', notifyRouter);
 app.use('/api/payments', paymentsRouter);
+app.use('/api/health', healthRouter);
+
+// Requests that cannot be read, and anything a route did not expect
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  const status = error.status ?? 500;
+  if (status >= 500) reportProblem('Unexpected error in a request', error);
+  res.status(status).json({ message: status >= 500 ? 'Server error' : 'Invalid request' });
+});
 
 // ✅ Simple test route
 app.get('/', (req, res) => {

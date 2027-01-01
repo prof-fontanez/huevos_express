@@ -3,6 +3,7 @@ import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import db from '../db.js';
 import { authenticateToken } from '../middleware/authMiddleware.js';
+import { cached } from '../utils/cached.js';
 import { reportProblem } from '../utils/reportProblem.js';
 import requireAdmin from '../middleware/requireAdmin.js';
 
@@ -24,11 +25,16 @@ const writeLimiter = rateLimit({
     legacyHeaders: false,
 });
 
+// If the database is down, visitors still see the last products we read
+const getProducts = cached(30 * 1000, async () => {
+    const [rows] = await db.execute('SELECT * FROM products');
+    return rows;
+}, { problem: 'Could not read the products' });
+
 // ✅ GET /api/products — Fetch all products (including tooltip fields)
 router.get('/', readLimiter, async (req, res) => {
     try {
-        const [rows] = await db.execute('SELECT * FROM products');
-        res.json(rows);
+        res.json(await getProducts());
     } catch (error) {
         reportProblem('Could not read the products', error);
         res.status(500).json({ success: false, message: 'Database error' });
@@ -49,8 +55,7 @@ router.get('/test-connection', readLimiter, authenticateToken, requireAdmin, asy
 // ✅ GET /api/products/products-with-price — Fetch products with prices
 router.get('/products-with-price', readLimiter, async (req, res) => {
     try {
-        const [rows] = await db.execute('SELECT * FROM products WHERE price != \'\'');
-        res.json(rows);
+        res.json((await getProducts()).filter(({ price }) => price.trim()));
     } catch (error) {
         reportProblem('Could not read the products', error);
         res.status(500).json({ success: false, message: 'Database error' });
@@ -84,6 +89,7 @@ router.put('/:id', writeLimiter, authenticateToken, requireAdmin, async (req, re
             `UPDATE products SET title = ?, description = ?, price = ?, image_url = ?, has_tooltip = ?, tooltip_msg = ? WHERE id = ?`,
             [title, description, price, image_url, has_tooltip, tooltip_msg, id]
         );
+        getProducts.clear();
         res.json({ success: true, affectedRows: result.affectedRows });
     } catch (error) {
         reportProblem('Could not save a product', error);
@@ -104,6 +110,7 @@ router.post('/', writeLimiter, authenticateToken, requireAdmin, async (req, res)
             `INSERT INTO products (title, description, price, image_url, has_tooltip, tooltip_msg) VALUES (?, ?, ?, ?, ?, ?)`,
             [title, description, price, image_url, has_tooltip || false, tooltip_msg || null]
         );
+        getProducts.clear();
         res.status(201).json({ success: true, insertId: result.insertId });
     } catch (error) {
         reportProblem('Could not save a product', error);
@@ -120,6 +127,7 @@ router.delete('/:id', writeLimiter, authenticateToken, requireAdmin, async (req,
             'DELETE FROM products WHERE id = ?',
             [id]
         );
+        getProducts.clear();
         res.json({ success: true, affectedRows: result.affectedRows });
     } catch (error) {
         reportProblem('Could not delete a product', error);

@@ -171,6 +171,7 @@ Tests tagged `@submits` send **real orders and emails**. Leave them out unless t
 The footer shows the date of the last commit in the deployed build. Price changes in the database do not affect it.
 
 - **Client:** Vercel (Framework: Vite, Root: `my-app/client`)
+- **Monitoring:** UptimeRobot checks the site and `/api/health`, which fails if the server or the database does. Healthchecks.io expects the nightly backup
 - **Server:** Render. Its start command is `node server.js`, not `npm start`, which does not let the server finish the orders in progress when it is told to stop
 - **Database:** MySQL on Kamatera. Its firewall and daily backup are in [ops/README.md](ops/README.md)
 

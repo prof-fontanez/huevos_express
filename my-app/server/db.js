@@ -51,4 +51,34 @@ const pool = mysql.createPool({
     ssl: getSslOptions(),
 });
 
+const TIMEOUT_MS = Number(process.env.DB_TIMEOUT_MS) || 8000;
+
+// Like the pool's own, but it gives up if the database does not answer. It also
+// closes that connection: otherwise they would all end up waiting.
+pool.execute = async (sql, values) => {
+    let connection;
+    let timer;
+    let gaveUp = false;
+    const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+            gaveUp = true;
+            connection?.destroy();
+            reject(Object.assign(new Error('The database did not answer in time'), { code: 'DB_TIMEOUT' }));
+        }, TIMEOUT_MS);
+    });
+    const work = async () => {
+        connection = await pool.getConnection();
+        try {
+            return gaveUp ? undefined : await connection.execute(sql, values);
+        } finally {
+            connection.release();
+        }
+    };
+    try {
+        return await Promise.race([work(), timeout]);
+    } finally {
+        clearTimeout(timer);
+    }
+};
+
 export default pool;

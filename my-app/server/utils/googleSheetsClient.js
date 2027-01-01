@@ -1,27 +1,28 @@
 import { google } from 'googleapis';
-import path from 'path';
 import { fileURLToPath } from 'url';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const SCOPES = ['https://www.googleapis.com/auth/spreadsheets.readonly'];
 
 let auth;
 
-if (process.env.NODE_ENV === 'production') {
-  const credentials = JSON.parse(process.env.GOOGLE_CREDENTIALS_JSON);
-  auth = new google.auth.GoogleAuth({
-    credentials,
-    scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
-  });
-} else {
-  const CREDENTIALS_PATH = path.join(__dirname, '../google-credentials.json');
-  auth = new google.auth.GoogleAuth({
-    keyFile: CREDENTIALS_PATH,
-    scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
-  });
-}
+// Created on first use: if the credentials are wrong, only the calendar and the
+// announcements fail, not the whole server.
+const getAuth = () => {
+  if (process.env.NODE_ENV !== 'production') {
+    const keyFile = fileURLToPath(new URL('../google-credentials.json', import.meta.url));
+    return new google.auth.GoogleAuth({ keyFile, scopes: SCOPES });
+  }
+  let credentials;
+  try {
+    credentials = JSON.parse(process.env.GOOGLE_CREDENTIALS_JSON);
+  } catch {
+    throw new Error('GOOGLE_CREDENTIALS_JSON is missing or is not valid JSON');
+  }
+  return new google.auth.GoogleAuth({ credentials, scopes: SCOPES });
+};
 
 export const getSheetsClient = async () => {
+  auth ??= getAuth();
   const client = await auth.getClient();
   return google.sheets({ version: 'v4', auth: client });
 };

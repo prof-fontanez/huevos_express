@@ -20,6 +20,9 @@ export async function sendOrderEmail(order, total, paymentText) {
             ...order,
             business: order.business || 'N/A',
             message: [order.message, total && `Total: $${total}`, `Pago: ${paymentText}`].filter(Boolean).join('\n'),
+            // For the customer's copy, whose template does not show the message
+            total: total ? `$${total}` : 'Por confirmar',
+            payment: paymentText,
             googleMapsLink: `https://www.google.com/maps?q=${encodeURIComponent(fullAddress)}`,
         },
     });

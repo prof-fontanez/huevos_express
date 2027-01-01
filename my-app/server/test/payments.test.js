@@ -477,6 +477,8 @@ test('saves, emails, and reports an order to be paid on delivery', async () => {
     assert.deepEqual([status, total, order.name, order.qty], ['ON_DELIVERY', '74.30', 'Ana', 3]);
     assert.equal(emails.length, 1);
     assert.equal(emails[0].template_params.message, 'Hola\nTotal: $74.30\nPago: al recibir');
+    assert.equal(emails[0].template_params.total, '$74.30');
+    assert.equal(emails[0].template_params.payment, 'al recibir');
     assert.equal(emails[0].template_params.business, 'N/A');
     assert.equal(new URL(emails[0].template_params.googleMapsLink).searchParams.get('q'), 'Calle 1, Cidra, PR 00739');
     assert.equal(alerts.mock.calls[0].arguments[0],
@@ -503,6 +505,7 @@ test('takes an order without prices, as nothing is charged now', async () => {
     assert.equal(code, 201);
     await waitUntilSent(body.id);
     assert.equal(emails[0].template_params.message, 'Pago: al recibir');
+    assert.equal(emails[0].template_params.total, 'Por confirmar');
     assert.match(alerts.mock.calls[0].arguments[0], /^Nueva orden para pagar al recibir: 1 Caja\.\n/);
 });
 

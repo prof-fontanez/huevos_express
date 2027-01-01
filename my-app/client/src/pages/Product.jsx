@@ -6,7 +6,7 @@ import {
 import EmbeddedReviews from '../components/EmbeddedReviews';
 import BusinessHours from '../components/BusinessHours';
 import OrderForm from '../components/OrderForm';
-import GoogleMapsWidget from '../components/GoogleMapsWidget';
+import MapWhenVisible from '../components/MapWhenVisible';
 import ProductBox from '../components/ProductBox';
 import { useBusiness } from '../context/BusinessContext';
 import { usePageTitle } from '../utils/usePageTitle';
@@ -51,7 +51,7 @@ const Product = () => {
                         <BusinessHours />
                     </Box>
                     <Box sx={{ mt: 1, width: { xs: '100%', md: '50%' } }}>
-                        <GoogleMapsWidget />
+                        <MapWhenVisible />
                     </Box>
                     <Box sx={{ mt: 1, width: '100%' }}>
                         <EmbeddedReviews />

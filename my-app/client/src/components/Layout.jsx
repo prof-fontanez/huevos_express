@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { Box, GlobalStyles, Link } from '@mui/material';
 import Header from "./Header";
 import Footer from "./Footer";
@@ -95,7 +95,10 @@ const Layout = () => {
                         bgcolor: 'background.default',
                     }}
                 >
-                    <Outlet />
+                    {/* Full height, so that the footer does not jump */}
+                    <Suspense fallback={<Box sx={{ minHeight: '100vh' }} />}>
+                        <Outlet />
+                    </Suspense>
                 </Box>
 
                 <Footer />

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Box, Typography, CircularProgress } from '@mui/material';
-import axios from 'axios';
 import dayjs from 'dayjs';
 import { API_BASE_URL } from '../config';
 import { PR_TIMEZONE, parseEventDateTime } from '../utils/eventUtils';
@@ -14,8 +13,10 @@ const Activities = () => {
 
     const fetchEvents = async () => {
         try {
-            const response = await axios.get(`${API_BASE_URL}/api/events?ts=${Date.now()}`);
-            const data = Array.isArray(response.data.events) ? response.data.events : [];
+            const response = await fetch(`${API_BASE_URL}/api/events?ts=${Date.now()}`);
+            if (!response.ok) throw new Error(response.status);
+            const { events } = await response.json();
+            const data = Array.isArray(events) ? events : [];
 
             const now = dayjs().tz(PR_TIMEZONE);
             const upcoming = data

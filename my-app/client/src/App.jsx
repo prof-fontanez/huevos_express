@@ -1,19 +1,38 @@
+import { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Home from './pages/Home';
-import MyHistory from './pages/MyHistory';
-import Product from './pages/Product';
 import ErrorBoundary from './components/ErrorBoundary';
 import Layout from './components/Layout';
-import ProductAdmin from './pages/ProductAdmin';
-import Activities from './pages/Activities';
-import MyHeroes from './pages/MyHeroes';
-import NotFound from './pages/NotFound';
-import Privacy from './pages/Privacy';
 import { useAuth } from './context/AuthContext';
+import { lazyWithReload } from './utils/lazyWithReload';
+
+// The homepage comes with the app. The others load when someone visits them.
+const loadActivities = () => import('./pages/Activities');
+const loadMyHeroes = () => import('./pages/MyHeroes');
+const loadProduct = () => import('./pages/Product');
+const Activities = lazyWithReload(loadActivities);
+const MyHeroes = lazyWithReload(loadMyHeroes);
+const MyHistory = lazyWithReload(() => import('./pages/MyHistory'));
+const NotFound = lazyWithReload(() => import('./pages/NotFound'));
+const Privacy = lazyWithReload(() => import('./pages/Privacy'));
+const Product = lazyWithReload(loadProduct);
+const ProductAdmin = lazyWithReload(() => import('./pages/ProductAdmin'));
+
+// Once the page is ready, gets what visitors open next, so that it opens at once
+const PRELOAD = [loadProduct, () => import('./components/OrderFormDialog'), loadActivities, loadMyHeroes];
+const PRELOAD_DELAY_MS = 4000;
 
 function App() {
 
   const { auth } = useAuth();
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      // If one fails, it is asked for again when it is needed
+      PRELOAD.forEach((load) => load().catch(() => {}));
+    }, PRELOAD_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   return (
     <ErrorBoundary>

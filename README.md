@@ -127,8 +127,9 @@ Any other address shows "Página no encontrada".
 - The customer confirms in the ATH Móvil app; the server then charges, and emails and texts the business (`server/utils/athPayments.js`)
 - There is no sandbox: with a real token, every payment is real
 - Refunds are made in the ATH Business app
+- The server records which orders it still has to report (`notify_after`). If it restarts halfway, or neither the email nor Telegram works, it tries again every 10 minutes
 - After 90 days the server deletes the customer's name, business, address, phone, email, and message from `ath_payments`. What was ordered, the total, the reference, and the dates stay
-- Setup: run `server/migrations/001_ath_movil.sql`, then add `ATHM_PUBLIC_TOKEN` and `EMAILJS_PRIVATE_KEY` to the server environment
+- Setup: run `server/migrations/001_ath_movil.sql` and `002_order_notices.sql`, then add `ATHM_PUBLIC_TOKEN` and `EMAILJS_PRIVATE_KEY` to the server environment
 
 ### Business Information
 - Hours, map and reviews come from Google Places, which charges per call. `BusinessContext` asks for them once per visit, and only if the visitor opens the product page
@@ -170,7 +171,7 @@ Tests tagged `@submits` send **real orders and emails**. Leave them out unless t
 The footer shows the date of the last commit in the deployed build. Price changes in the database do not affect it.
 
 - **Client:** Vercel (Framework: Vite, Root: `my-app/client`)
-- **Server:** Render
+- **Server:** Render. Its start command is `node server.js`, not `npm start`, which does not let the server finish the orders in progress when it is told to stop
 - **Database:** MySQL on Kamatera. Its firewall and daily backup are in [ops/README.md](ops/README.md)
 
 ## Security Notes

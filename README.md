@@ -61,7 +61,7 @@ Environment files are in `.gitignore`. In production, the variables are set in V
 | `GOOGLE_API_KEY`, `PLACE_ID` | Business hours, map location and reviews |
 | `GOOGLE_CREDENTIALS_JSON` | Google Sheets |
 | `ATHM_PUBLIC_TOKEN` | ATH Móvil. Without it, the form only offers pay on delivery |
-| `EMAILJS_PRIVATE_KEY` | Emails for orders paid with ATH Móvil |
+| `EMAILJS_PRIVATE_KEY` | Emails the orders |
 | `TELEGRAM_BOT_TOKEN` | Telegram bot that sends the alerts |
 | `TELEGRAM_CHAT_IDS` | Who gets the order alerts, separated by commas. Each person opens the bot and presses Start; then `npm run telegram:chats` lists the IDs. Without it, no order alerts are sent |
 | `TELEGRAM_ADMIN_CHAT_IDS` | Who gets the technical problems, at most once an hour for each kind |
@@ -129,7 +129,7 @@ Any other address shows "Página no encontrada".
 - Refunds are made in the ATH Business app
 - The server records which orders it still has to report (`notify_after`). If it restarts halfway, or neither the email nor Telegram works, it tries again every 10 minutes
 - After 90 days the server deletes the customer's name, business, address, phone, email, and message from `ath_payments`. What was ordered, the total, the reference, and the dates stay
-- Setup: run `server/migrations/001_ath_movil.sql` and `002_order_notices.sql`, then add `ATHM_PUBLIC_TOKEN` and `EMAILJS_PRIVATE_KEY` to the server environment
+- Setup: run `server/migrations/001_ath_movil.sql`, `002_order_notices.sql`, and `003_delivery_orders.sql`, then add `ATHM_PUBLIC_TOKEN` and `EMAILJS_PRIVATE_KEY` to the server environment
 
 ### Business Information
 - Hours, map and reviews come from Google Places, which charges per call. `BusinessContext` asks for them once per visit, and only if the visitor opens the product page
